@@ -1,0 +1,1 @@
+Lee AGENTS.md. U01 y U02 están aprobadas y probadas en Linux con QA.py (16 pruebas); Windows sigue pendiente. Revisa RUN_REPORT.md y trabaja la siguiente unidad que autorice Development Authority. No avances a U03 sin autorización.

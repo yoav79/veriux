@@ -1,0 +1,266 @@
+"""Servicio local de búsqueda de fotografías (solo 127.0.0.1).
+
+Sirve la interfaz existente desde el mismo origen (http://127.0.0.1:PUERTO/)
+y expone la API de búsqueda. No se abre a la red local, no usa CORS global y
+valida el origen y el host de cada petición.
+"""
+from __future__ import annotations
+
+import asyncio
+import io
+import time
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from PIL import Image
+
+from . import consulta as consultas
+from .proveedores import registro
+from . import seguridad
+
+RAIZ = Path(__file__).resolve().parent.parent
+app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
+
+CACHE_RESULTADOS: dict[str, tuple[float, list[dict]]] = {}
+CACHE_IMAGENES: dict[str, tuple[float, bytes, str, int, int]] = {}
+CADUCIDAD = 600  # 10 minutos
+
+
+# ------------------------------------------------------------- middleware
+@app.middleware("http")
+async def origen_y_host(request: Request, call_next):
+    host = (request.headers.get("host") or "").lower()
+    base = host.split(":")[0]
+    if base not in ("127.0.0.1", "localhost"):
+        return PlainTextResponse("Host no permitido.", status_code=403)
+    origen = request.headers.get("origin")
+    if origen:
+        base_origen = origen.split("://")[-1].split(":")[0].lower()
+        if base_origen not in ("127.0.0.1", "localhost"):
+            return PlainTextResponse("Origen no permitido.", status_code=403)
+    return await call_next(request)
+
+
+# ----------------------------------------------------------------- cache
+def _cache_obtener(almacen: dict, clave: str):
+    dato = almacen.get(clave)
+    if dato and dato[0] > time.time():
+        return dato[1]
+    return None
+
+
+def _cache_guardar(almacen: dict, clave: str, valor) -> None:
+    almacen[clave] = (time.time() + CADUCIDAD, valor)
+    if len(almacen) > 200:
+        for viejo in list(almacen)[:100]:
+            almacen.pop(viejo, None)
+
+
+# ------------------------------------------------------------- interfaz
+@app.get("/")
+async def raiz():
+    return FileResponse(RAIZ / "ABRIR.html", media_type="text/html")
+
+
+@app.get("/productos.js")
+async def productos():
+    return FileResponse(RAIZ / "productos.js", media_type="application/javascript")
+
+
+@app.get("/buscador.js")
+async def buscador_js():
+    return FileResponse(RAIZ / "buscador.js", media_type="application/javascript")
+
+
+@app.get("/buscador.css")
+async def buscador_css():
+    return FileResponse(RAIZ / "buscador.css", media_type="text/css")
+
+
+@app.get("/logo.webp")
+async def logo():
+    return FileResponse(RAIZ / "logo.webp", media_type="image/webp")
+
+
+# ------------------------------------------------------------------- API
+@app.get("/api/estado")
+async def estado():
+    return {
+        "servidor": True,
+        "proveedores": [p.ficha() for p in registro.proveedores()],
+        "limites": {
+            "bytes": seguridad.LIMITE_BYTES,
+            "dimension_max": seguridad.DIMENSION_MAX,
+            "umbral_baja": seguridad.UMBRAL_BAJA,
+            "concurrencia": registro.SemaforoGlobal.maximo,
+        },
+        "diccionario": consultas._cargar_diccionario(),
+    }
+
+
+@app.get("/api/diccionario")
+async def ver_diccionario():
+    return {"diccionario": consultas._cargar_diccionario()}
+
+
+@app.post("/api/diccionario")
+async def guardar_diccionario(request: Request):
+    cuerpo = await request.json()
+    diccionario = cuerpo.get("diccionario")
+    if not isinstance(diccionario, dict):
+        return JSONResponse({"error": "Diccionario inválido."}, status_code=400)
+    return {"diccionario": consultas.guardar_diccionario(diccionario)}
+
+
+@app.post("/api/consultas")
+async def normalizar(request: Request):
+    """Normaliza las descripciones del catálogo. Solo se usa texto de producto."""
+    cuerpo = await request.json()
+    productos = cuerpo.get("productos") or []
+    if not isinstance(productos, list):
+        return JSONResponse({"error": "Lista de productos inválida."}, status_code=400)
+    diccionario = consultas._cargar_diccionario()
+    salida = []
+    for par in productos[:60]:
+        if not isinstance(par, (list, tuple)) or len(par) < 2:
+            continue
+        clave, descripcion = str(par[0]), str(par[1])
+        datos = consultas.construir_consulta(descripcion, diccionario)
+        datos["clave"] = clave
+        salida.append(datos)
+    return {"consultas": salida}
+
+
+@app.post("/api/buscar")
+async def buscar(request: Request):
+    """Busca fotografías reales con los proveedores integrados."""
+    cuerpo = await request.json()
+    consulta = str(cuerpo.get("consulta") or "").strip()
+    clave = str(cuerpo.get("clave") or "").strip()
+    limite = int(cuerpo.get("limite") or 12)
+    if not consulta:
+        return JSONResponse({"error": "Falta la consulta."}, status_code=400)
+    if len(consulta) > 200:
+        return JSONResponse({"error": "Consulta demasiado larga."}, status_code=400)
+
+    cache = _cache_obtener(CACHE_RESULTADOS, clave + "|" + consulta.lower())
+    if cache is not None:
+        return {"clave": clave, "consulta": consulta, "resultados": cache,
+                "enlaces_externos": await _enlaces(consulta), "cache": True}
+
+    resultados, errores = [], []
+    for proveedor in registro.integrados():
+        if not proveedor.disponible():
+            continue
+        try:
+            async with registro.SemaforoGlobal:
+                encontrados = await proveedor.buscar(consulta, limite)
+            resultados.extend(r.como_dict() for r in encontrados)
+        except httpx.ConnectError:
+            errores.append({"proveedor": proveedor.nombre, "tipo": "sin_conexion",
+                            "mensaje": "No hay conexión con el buscador."})
+        except httpx.HTTPError as exc:
+            errores.append({"proveedor": proveedor.nombre, "tipo": "error",
+                            "mensaje": f"No se pudo consultar: {exc.__class__.__name__}"})
+        except Exception as exc:  # error del proveedor: no detiene el lote
+            errores.append({"proveedor": proveedor.nombre, "tipo": "error",
+                            "mensaje": str(exc)[:160]})
+
+    vistos, unicos = set(), []
+    for resultado in resultados:
+        if resultado["url_imagen"] in vistos:
+            continue
+        vistos.add(resultado["url_imagen"])
+        unicos.append(resultado)
+    unicos = unicos[:limite]
+    _cache_guardar(CACHE_RESULTADOS, clave + "|" + consulta.lower(), unicos)
+    return {"clave": clave, "consulta": consulta, "resultados": unicos,
+            "enlaces_externos": await _enlaces(consulta), "errores": errores}
+
+
+async def _enlaces(consulta: str) -> list[dict]:
+    """Enlaces preparados a buscadores externos: no son resultados integrados."""
+    enlaces = []
+    for proveedor in registro.externos():
+        url = await proveedor.enlace(consulta)
+        if url:
+            enlaces.append({"nombre": proveedor.nombre, "url": url,
+                            "descripcion": proveedor.descripcion})
+    return enlaces
+
+
+@app.get("/api/enlace")
+async def enlace(motor: str, consulta: str):
+    consulta = (consulta or "").strip()[:200]
+    for proveedor in registro.externos():
+        if proveedor.nombre.lower().startswith(motor.lower()):
+            return {"nombre": proveedor.nombre, "url": await proveedor.enlace(consulta)}
+    return JSONResponse({"error": "Motor desconocido."}, status_code=404)
+
+
+@app.get("/api/imagen")
+async def imagen(url: str, max: int = 0):
+    """Descarga una imagen pública y la sirve desde este mismo origen.
+
+    Se usa para miniaturas y para llevar la imagen al lienzo sin Mancharlo
+    (la página y la imagen vienen del mismo origen).
+    """
+    if not url:
+        return JSONResponse({"error": "Falta la URL."}, status_code=400)
+    clave = url + "|" + str(max)
+    guardado = _cache_obtener(CACHE_IMAGENES, clave)
+    if guardado is None:
+        try:
+            datos, _mime, _final = await seguridad.descargar(url)
+        except seguridad.DestinoInseguro as exc:
+            return JSONResponse({"error": str(exc), "tipo": "destino"}, status_code=400)
+        except seguridad.ContenidoInvalido as exc:
+            return JSONResponse({"error": str(exc), "tipo": "contenido"}, status_code=400)
+        except httpx.ConnectError:
+            return JSONResponse({"error": "Sin conexión con el servidor de la imagen.",
+                                 "tipo": "sin_conexion"}, status_code=502)
+        except httpx.HTTPError as exc:
+            return JSONResponse({"error": f"Error de red: {exc.__class__.__name__}",
+                                 "tipo": "red"}, status_code=502)
+        try:
+            info = seguridad.validar_imagen(datos)
+        except seguridad.ContenidoInvalido as exc:
+            return JSONResponse({"error": str(exc), "tipo": "contenido"}, status_code=400)
+        ancho, alto = info.ancho, info.alto
+        if max and max(ancho, alto) > max:
+            escala = max / max(ancho, alto)
+            nuevo = (max(1, int(ancho * escala)), max(1, int(alto * escala)))
+            try:
+                with Image.open(io.BytesIO(datos)) as imagen_pil:
+                    imagen_pil.thumbnail(nuevo, Image.LANCZOS)
+                    buffer = io.BytesIO()
+                    formato = (imagen_pil.format or "PNG").upper()
+                    if formato not in ("JPEG", "PNG", "WEBP"):
+                        formato = "PNG"
+                    imagen_pil.convert("RGB" if formato == "JPEG" else "RGBA").save(
+                        buffer, format=formato)
+                datos = buffer.getvalue()
+            except Exception:
+                pass  # si no se puede reducir se entrega el original
+        mime = seguridad.MIME_POR_FORMATO.get(info.formato, "application/octet-stream")
+        _cache_guardar(CACHE_IMAGENES, clave, (datos, mime, ancho, alto))
+        guardado = (datos, mime, ancho, alto)
+    datos, mime, ancho, alto = guardado
+    return Response(content=datos, media_type=mime, headers={
+        "X-Ancho": str(ancho),
+        "X-Alto": str(alto),
+        "Cache-Control": "public, max-age=3600",
+    })
+
+
+@app.post("/api/validar")
+async def validar(request: Request):
+    """Valida el contenido real de una imagen subida o pegada."""
+    datos = await request.body()
+    try:
+        info = seguridad.validar_imagen(datos)
+    except seguridad.ContenidoInvalido as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    return {"ok": True, **info.como_dict()}
