@@ -313,8 +313,7 @@
           if(!g){
             g=crearGrupo(clave,item.origName,info.consulta||item.origName,item)
           }else{
-            g.item=item
-            if(info.consulta)g.input.value=info.consulta
+            g.item=item      // se conserva la consulta que la persona editó
           }
           await buscarGrupo(g,g.input.value)
           hechos++

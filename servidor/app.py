@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from PIL import Image
 
@@ -201,7 +201,7 @@ async def enlace(motor: str, consulta: str):
 
 
 @app.get("/api/imagen")
-async def imagen(url: str, max: int = 0):
+async def imagen(url: str, maximo: int = Query(0, alias="max")):
     """Descarga una imagen pública y la sirve desde este mismo origen.
 
     Se usa para miniaturas y para llevar la imagen al lienzo sin Mancharlo
@@ -209,7 +209,7 @@ async def imagen(url: str, max: int = 0):
     """
     if not url:
         return JSONResponse({"error": "Falta la URL."}, status_code=400)
-    clave = url + "|" + str(max)
+    clave = url + "|" + str(maximo)
     guardado = _cache_obtener(CACHE_IMAGENES, clave)
     if guardado is None:
         try:
@@ -229,8 +229,8 @@ async def imagen(url: str, max: int = 0):
         except seguridad.ContenidoInvalido as exc:
             return JSONResponse({"error": str(exc), "tipo": "contenido"}, status_code=400)
         ancho, alto = info.ancho, info.alto
-        if max and max(ancho, alto) > max:
-            escala = max / max(ancho, alto)
+        if maximo and max(ancho, alto) > maximo:
+            escala = maximo / max(ancho, alto)
             nuevo = (max(1, int(ancho * escala)), max(1, int(alto * escala)))
             try:
                 with Image.open(io.BytesIO(datos)) as imagen_pil:

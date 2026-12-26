@@ -1,40 +1,38 @@
-# Guía rápida para Vero
+# Guía de Vero · U02B buscador de fotografías
 
-La bandeja de publicaciones te deja preparar hasta 10 estados en la misma sesión de trabajo, uno por producto, sin perder datos al pasar del siguiente.
+## Qué resuelve
 
-1. Copia la carpeta completa a tu equipo (Windows). No publiques ni compartas la carpeta.
-2. Doble clic en `ABRIR.html` — se abre en Edge o Chrome, sin instalar nada y sin internet.
+Antes tenías que buscar cada foto en Google, descargarla y cargarla a mano. Ahora cada publicación trae un botón **Buscar foto** y puedes elegir una imagen sin salir de la página.
 
-## Preparar una publicación
+## Cómo se usa
 
-3. En **Producto**, elige la clave. El nombre del catálogo aparece ya escrito: corrígelo si está abreviado (el nombre original se conserva en la tarjeta).
-4. Escribe el **precio en pesos** y la **unidad con mínimo de compra** (ej. "Por pliego · mínimo 5 por color").
-5. Selecciona una **foto autorizada** de tu equipo.
-6. Marca la casilla de verificación.
-7. Pulsa **Agregar a la bandeja**. La publicación aparece como tarjeta, con su miniatura real.
+1. Agrega tus claves a la bandeja (hasta 10).
+2. En cada publicación pulsa **Buscar foto**. Se abre el panel de búsqueda abajo.
+3. Escribe lo que buscas: en español o en inglés. Ejemplos: `boligrafo negro`, `tijeras`, `folder`, `hoja opalina`.
+4. Aparece una tira de miniaturas con el archivo de origen y su licencia.
+5. Con **Usar esta foto** la imagen se aplica a esa publicación (igual que si la hubieras subido). Puedes cambiar de fotografía cuantas veces quieras.
+6. Con **Buscar en todas** se buscan las 10 publicaciones de una sola vez y se ve el avance: *va 3 de 10*. **Cancelar** detiene la búsqueda.
+7. Si no hay resultados, el panel te lo dice claro y te ofrece alternativas: buscar en otra fuente o pegar la imagen desde el portapapeles.
 
-## Estados de cada publicación
+## Antes de empezar
 
-- **Lista**: ya tiene todo y está confirmada. Se puede descargar.
-- **Incompleta**: le faltan datos. La tarjeta te dice cuáles (por ejemplo "Falta: precio, fotografía").
-- **Borrador**: la dejaste a medias para terminarla después. Pulsa **Guardar como borrador** y volverás a ella con **Ver / editar**.
+El buscador usa un servicio local que se instala una vez:
 
-Si cambias el precio, el nombre, la unidad o la foto, la confirmación se reinicia sola: tienes que volver a revisar esos datos.
+- Windows: doble clic en `instalar.bat` y luego en `iniciar.bat`.
+- Linux: `./instalar.sh` y después `./iniciar.sh`.
+- La dirección queda en `INICIO.md`.
 
-## En cada tarjeta
+Si el servicio no está levantado, la página **igual funciona**: te avisa y puedes seguir con búsqueda manual o copiando la foto.
 
-- **Ver / editar**: abre la publicación en el editor y en la vista previa.
-- **Subir / Bajar**: cambia el orden en que se publicarán.
-- **Descargar**: solo se activa en publicaciones **listas**. Descarga un PNG de 1080 × 1920.
-- **Eliminar**: pide confirmación antes de borrar.
+## Reglas que no se negocian
 
-## Encabezado
+- Las fotos de archivo libre son **aproximadas**. Sirven para armar una publicación; la fotografía real del producto la confirmas tú.
+- Cada imagen conserva su licencia de origen; el panel indica de dónde viene.
+- Cambiar la fotografía **reinicia la confirmación** de la publicación: hay que volver a revisarla antes de exportar.
+- No se suben fotos, costos ni datos del Excel a ningún servicio externo: la búsqueda solo envía el texto que escribiste.
 
-Arriba verás siempre: **publicaciones preparadas**, **publicaciones listas**, **publicaciones pendientes** y **espacios disponibles** (de 10).
+## Si algo falla
 
-## Importante
-
-- Los datos se pierden al cerrar la página. Si tienes publicaciones en la bandeja, el navegador te avisa antes de que salgas.
-- No se puede agregar dos veces la misma clave ni más de 10 publicaciones: la bandeja se llena y se avisa.
-- Revisa cada PNG **en el teléfono** antes de enviarlo por WhatsApp.
-- Si algo falla: prueba otra foto o acorta el texto. No hay guardado permanente en esta versión.
+- **"Sin resultados"**: prueba con palabras más generales (`tijeras` en vez de `tijeras de oficina`).
+- **Aviso de servicio caído**: el botón `iniciar` de tu sistema lo levanta; después recarga la página.
+- **Carga desde el portapapeles**: funciona con el portapapeles de Windows y con el de Linux (Ctrl+V).

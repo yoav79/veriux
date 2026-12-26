@@ -10,7 +10,7 @@ Requiere playwright + chromium (Linux/Windows). Los datos son ficticios.
 """
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import struct, zlib, tempfile, sys, os, subprocess, time, socket, base64
+import struct, zlib, tempfile, sys, os, subprocess, time, socket, base64, json
 
 root = Path(__file__).resolve().parent
 uri = (root / 'ABRIR.html').as_uri()
@@ -420,7 +420,7 @@ def u02b(navegador, base):
                    and 'px' in detalle
                    and 'Licencia' in detalle
                    and pagina.locator('.grupo .rs-link').count() > 0)
-    check('02 Búsqueda individual con resultados reales', con_detalle,
+    check('01 Búsqueda individual con resultados reales', con_detalle,
           'resultados=%d estado=%s' % (n_resultados, estado_busqueda))
 
     # ------------------------------------------------------------ C03
@@ -435,12 +435,12 @@ def u02b(navegador, base):
             "() => document.querySelector('.grupo .estado-bs').textContent"
             ".includes('Fotografía seleccionada')", timeout=60000)
         foto_seleccionada = pagina.evaluate(
-            "() => {const d = window.ventana.actual(); return !!(d && d.photo)")
-        check('03 Seleccionar una fotografía la aplica a la publicación', foto_seleccionada,
+            "() => {const d = window.ventana.actual(); return !!(d && d.photo)}")
+        check('02 Seleccionar una fotografía la aplica a la publicación', foto_seleccionada,
               pagina.locator('.grupo .estado-bs').inner_text())
 
     except Exception as exc:
-        check('03 Seleccionar una fotografía la aplica a la publicación', False, 'error: %s' % str(exc)[:160])
+        check('02 Seleccionar una fotografía la aplica a la publicación', False, 'error: %s' % str(exc)[:160])
 
     # ------------------------------------------------------------ C04
     # Reemplazo: una segunda búsqueda con otra consulta cambia la foto.
@@ -458,12 +458,12 @@ def u02b(navegador, base):
                 ".includes('Fotografía seleccionada')", timeout=60000)
         nombre_despues = pagina.evaluate(
             "() => {const d = window.ventana.actual(); return d && d.photo ? d.photo.name : ''}")
-        check('04 Reemplazar la fotografía con otra búsqueda', bool(nombre_despues)
+        check('03 Reemplazar la fotografía con otra búsqueda', bool(nombre_despues)
               and nombre_antes != nombre_despues,
               'antes=%s despues=%s' % (nombre_antes, nombre_despues))
 
     except Exception as exc:
-        check('04 Reemplazar la fotografía con otra búsqueda', False, 'error: %s' % str(exc)[:160])
+        check('03 Reemplazar la fotografía con otra búsqueda', False, 'error: %s' % str(exc)[:160])
 
     # ------------------------------------------------------------ C05
     # La aprobación comercial se reinicia al cambiar la fotografía.
@@ -480,11 +480,11 @@ def u02b(navegador, base):
                 "() => document.querySelector('.grupo .estado-bs').textContent"
                 ".includes('Fotografía seleccionada')", timeout=60000)
         reinicio = not pagina.is_checked('#ok')
-        check('05 La aprobación comercial se reinicia al cambiar la foto', reinicio,
+        check('04 La aprobación comercial se reinicia al cambiar la foto', reinicio,
               'confirmada=%s' % pagina.is_checked('#ok'))
 
     except Exception as exc:
-        check('05 La aprobación comercial se reinicia al cambiar la foto', False, 'error: %s' % str(exc)[:160])
+        check('04 La aprobación comercial se reinicia al cambiar la foto', False, 'error: %s' % str(exc)[:160])
 
     # ------------------------------------------------------------ C06
     # Lote de 10: un grupo por publicación y avance visible.
@@ -506,29 +506,42 @@ def u02b(navegador, base):
     estados = [pagina2.locator('.grupo').nth(i).locator('.estado-bs').inner_text()
                for i in range(grupos)]
     progreso = pagina2.inner_text('#bs_texto')
-    check('06 Búsqueda por lote de 10 publicaciones',
+    check('05 Búsqueda por lote de 10 publicaciones',
           grupos == 10 and all(e.strip() for e in estados) and '10 de 10' in progreso,
           'grupos=%d progreso=%r' % (grupos, progreso))
 
     # ------------------------------------------------------------ C07
-    # Cancelación de la búsqueda.
+    # Cancelación de una búsqueda en curso.
     pagina3 = navegador.new_page(viewport={'width': 1280, 'height': 950})
     pagina3.goto(base)
     pagina3.wait_for_function("() => document.querySelectorAll('#sku option').length > 0")
-    for i in range(10):
+    for i in range(3):
         pagina3.select_option('#sku', str(i))
         pagina3.click('#agregar')
         pagina3.wait_for_function(
             "n => document.querySelectorAll('#tarjetas .tarjeta').length === n + 1", arg=i)
+    for i in range(3):
+        pagina3.locator('#tarjetas .tarjeta').nth(i).locator(
+            'button[data-accion=buscar]').click()
+    pagina3.wait_for_function("() => document.querySelectorAll('.grupo').length === 3",
+                               timeout=90000)
+    # consultas propias: no están en la caché, la búsqueda tarda lo bastante
+    for i in range(3):
+        pagina3.locator('.grupo').nth(i).locator('.bs-consulta').fill(
+            'cancelar prueba %d' % i)
     pagina3.click('#bs_todas')
-    pagina3.wait_for_function("() => document.querySelectorAll('.grupo').length >= 1",
-                               timeout=60000)
-    pagina3.click('#bs_cancelar')
     pagina3.wait_for_function(
-        "() => /cancelada|Cancelada/.test(document.getElementById('bs_texto').textContent)",
+        "() => [...document.querySelectorAll('.grupo .estado-bs')]"
+        ".some(e => e.textContent.includes('Buscando'))", timeout=60000)
+    pagina3.evaluate("() => document.getElementById('bs_cancelar').click()")
+    pagina3.wait_for_function(
+        "() => /cancelada/i.test(document.getElementById('bs_texto').textContent)",
         timeout=60000)
     cancelado = 'cancelada' in pagina3.inner_text('#bs_texto').lower()
-    check('07 Cancelar la búsqueda', cancelado, pagina3.inner_text('#bs_texto'))
+    estados = [pagina3.locator('.grupo').nth(i).locator('.estado-bs').inner_text()
+               for i in range(3)]
+    check('06 Cancelar la búsqueda en curso', cancelado,
+          '%s estados=%s' % (pagina3.inner_text('#bs_texto'), estados))
     pagina3.close()
     pagina2.close()
 
@@ -546,7 +559,7 @@ def u02b(navegador, base):
     esperar_grupo(pagina4, 'zzzqqqxyz123456')
     estado4 = g4.locator('.estado-bs').inner_text()
     alternativas = pagina4.locator('.grupo .bs-alternativas button').count()
-    check('08 Mensaje claro y alternativas cuando no hay resultados',
+    check('07 Mensaje claro y alternativas cuando no hay resultados',
           'Sin resultados' in estado4 and alternativas >= 4,
           'estado=%s alternativas=%d' % (estado4, alternativas))
 
@@ -557,7 +570,7 @@ def u02b(navegador, base):
     g4.locator('.bs-google').click()
     pagina4.wait_for_function("() => !!window.__abierto", timeout=10000)
     url_externo = pagina4.evaluate("() => window.__abierto")
-    check('09 Los proveedores externos entregan un enlace con la consulta',
+    check('08 Los proveedores externos entregan un enlace con la consulta',
           'google.com' in url_externo and 'zzzqqqxyz123456' in url_externo,
           url_externo[:110])
 
@@ -589,7 +602,7 @@ def u02b(navegador, base):
     pagina5.wait_for_function(
         "() => document.querySelector('.grupo .estado-bs').textContent"
         ".includes('Fotografía seleccionada')", timeout=30000)
-    check('10 Cargar una fotografía desde el portapapeles', pegada,
+    check('09 Cargar una fotografía desde el portapapeles', pegada,
           pagina5.locator('.grupo .estado-bs').inner_text())
     pagina5.close()
     pagina4.close()
@@ -606,10 +619,10 @@ def u02b(navegador, base):
         pagina.click('#descargar')
     ruta = d.value.path()
     png_ok = dim_png(ruta) == (1080, 1920) and ruta.stat().st_size > 8000
-    check('11 Exportar PNG 1080x1920 con la fotografía buscada', png_ok and con_foto,
+    check('10 Exportar PNG 1080x1920 con la fotografía buscada', png_ok and con_foto,
           'bytes=%d' % ruta.stat().st_size)
 
-    check('12 Sin errores de JavaScript en la consola', not errores, str(errores[:2]))
+    check('11 Sin errores de JavaScript en la consola', not errores, str(errores[:2]))
     pagina.close()
 
 
@@ -668,14 +681,39 @@ if __name__ == '__main__':
         print('--- Sección D: guiones de instalación y arranque ---')
         globals()['SECCION'] = '[D/instalación] '
         ok, detalle = guiones(base)
-        check('13 Guiones de instalación y arranque completos', ok, detalle)
+        check('12 Guiones de instalación y arranque completos', ok, detalle)
 
         print('--- Sección E: medición con productos reales del catálogo ---')
         globals()['SECCION'] = '[E/medición] '
-        sys.path.insert(0, str(root))
-        from medir_lote import medir, texto_informe
-        informe = medir(base, 10)
-        print(texto_informe(informe))
+        # Servicio aparte y recién estrenado: la medición no usa respuestas
+        # guardadas de pruebas anteriores.
+        puerto_med = puerto_libre()
+        servidor_med = arrancar_servidor(puerto_med)
+        base_med = 'http://127.0.0.1:%d/' % puerto_med
+        proc = subprocess.run(
+            [str(root / '.venv/bin/python'), str(root / 'medir_lote.py'),
+             '--url', base_med.rstrip('/'), '--n', '10', '--json'],
+            capture_output=True, text=True, cwd=str(root), timeout=1800)
+        servidor_med.terminate()
+        medicion = json.loads(proc.stdout)
+        informe = medicion['catalogo']
+        generico = medicion['generico']
+        print('Con la consulta del catálogo:')
+        print('  productos consultados: %(consultados)d' % informe)
+        print('  con resultados: %(con_resultados)d' % informe)
+        print('  coincidencia exacta verificable: %(coincidencia_exacta)d' % informe)
+        print('  sin resultados: %(sin_resultados)d' % informe)
+        print('  tiempo total: %(tiempo_total_s).2f s' % informe)
+        for det in informe['detalle']:
+            print('  %-8s %-40s resultados=%-3d %s' % (
+                det['clave'], det['descripcion'][:40], det['resultados'],
+                ('errores: ' + '; '.join(det['errores'])) if det['errores'] else ''))
+        print('Con una consulta genérica por categoría:')
+        print('  con resultados: %(con_resultados)d de %(consultados)d' % generico)
+        print('  tiempo total: %(tiempo_total_s).2f s' % generico)
+        for det in generico['detalle'][:4]:
+            print('  %-8s consulta=%-24s resultados=%-3d ej=%s' % (
+                det['clave'], det['consulta'], det['resultados'], det['ejemplos']))
         check('14 Medición con 10 productos reales del catálogo',
               informe['consultados'] == 10 and informe['tiempo_total_s'] > 0,
               'con resultados=%d exactos=%d aproximados=%d sin=%d' % (

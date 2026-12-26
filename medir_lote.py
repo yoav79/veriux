@@ -24,6 +24,25 @@ VACIAS = {"DE", "DEL", "LA", "EL", "LOS", "LAS", "Y", "EN", "CON", "PARA",
           "PAQUETE", "JUEGO", "JUEGOS", "PIEZAS", "PIEZA"}
 
 
+# Categoría comercial aproximada de cada línea del catálogo. Sirve solo para
+# medir qué encuentra un buscador de archivos libres cuando la consulta es
+# genérica; no describe el producto concreto ni se usa en la aplicación.
+CATEGORIA = {
+    "PASTA": "folder",
+    "MARCATEXTO": "highlighter marker",
+    "MARC PIZARRON": "whiteboard marker",
+    "BOL": "ballpoint pen",
+    "REPUESTO CUTTER": "utility knife blade",
+}
+
+
+def categoria(descripcion: str) -> str:
+    for clave, valor in CATEGORIA.items():
+        if descripcion.startswith(clave):
+            return valor
+    return ""
+
+
 def leer_catalogo() -> list[tuple[str, str]]:
     texto = (RAIZ / "productos.js").read_text(encoding="utf-8")
     pares = re.findall(r'\[\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\]', texto)
@@ -43,6 +62,40 @@ def tokens_significativos(consulta: str) -> list[str]:
             continue
         salida.append(token)
     return salida
+
+
+def medir_generico(base: str, cuantos: int = 10, limite: int = 12) -> dict:
+    """Mide el mismo lote con una consulta por categoría (más corta)."""
+    catalogo = leer_catalogo()[:cuantos]
+    informe = {
+        "consultados": 0, "con_resultados": 0, "coincidencia_exacta": 0,
+        "resultados_aproximados": 0, "sin_resultados": 0, "con_error": 0,
+        "tiempo_total_s": 0.0, "detalle": [],
+    }
+    inicio = time.time()
+    with httpx.Client(timeout=60) as cliente:
+        for clave, descripcion in catalogo:
+            consulta = categoria(descripcion)
+            if not consulta:
+                continue
+            datos = cliente.post(base + "/api/buscar", json={
+                "clave": clave, "consulta": consulta, "limite": limite}).json()
+            resultados = datos.get("resultados", [])
+            informe["consultados"] += 1
+            if resultados:
+                informe["con_resultados"] += 1
+                informe["resultados_aproximados"] += 1
+            elif datos.get("errores"):
+                informe["con_error"] += 1
+            else:
+                informe["sin_resultados"] += 1
+            informe["detalle"].append({
+                "clave": clave, "descripcion": descripcion, "consulta": consulta,
+                "resultados": len(resultados),
+                "ejemplos": [r.get("titulo", "")[:70] for r in resultados[:2]],
+            })
+    informe["tiempo_total_s"] = round(time.time() - inicio, 2)
+    return informe
 
 
 def medir(base: str, cuantos: int = 10, limite: int = 12) -> dict:
@@ -129,8 +182,13 @@ if __name__ == "__main__":
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     informe = medir(args.url, args.n)
+    generico = medir_generico(args.url, args.n)
     if args.json:
-        print(json.dumps(informe, ensure_ascii=False, indent=2))
+        print(json.dumps({"catalogo": informe, "generico": generico},
+                         ensure_ascii=False, indent=2))
     else:
         print(texto_informe(informe))
+        print("")
+        print("--- con consulta genérica por categoría ---")
+        print(texto_informe(generico))
     sys.exit(0)

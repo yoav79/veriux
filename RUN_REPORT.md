@@ -1,65 +1,99 @@
-# RUN_REPORT · U02
+# RUN_REPORT · U02B
 
-- **Unidad:** U02 — Bandeja de preparación de publicaciones.
-- **Estado:** PASS en Linux (Chromium/Playwright, 16 pruebas). **Windows y Edge sin probar: pendiente.** No se marca PASS en Windows.
+- **Unidad:** U02B — Buscador de fotografías por clave y por lote.
+- **Estado:** PASS en Linux (Chromium/Playwright, 44 comprobaciones en 5 secciones). **Windows y Edge sin probar: pendiente.** No se marca PASS en Windows.
+- **Repositorio:** `https://github.com/yoav79/veriux` (rama `main`).
+
+## Qué resuelve
+
+Antes, obtener la fotografía de cada clave era un trabajo manual: buscar en Google, descargar, recortar y cargar. U02B deja la búsqueda dentro de la página, con búsqueda por clave, búsqueda de las diez en lote, alternativas cuando no hay resultados y carga desde el portapapeles. La fotografía buscada entra por el mismo camino que una fotografía subida, con la misma regla: **cambiar la foto reinicia la confirmación comercial**.
 
 ## Implementado
 
-1. Bandeja de hasta **10 publicaciones distintas** por sesión, cada una independiente (clave, nombre original, nombre comercial editable, precio, unidad y presentación, fotografía, confirmación, estado y orden).
-2. Estados **LISTA / INCOMPLETA / BORRADOR** con aviso explícito de lo que falta ("Falta: precio, fotografía…").
-3. Acciones por publicación: **agregar, editar, eliminar con confirmación, subir, bajar, ver/editar y descargar individualmente**. Solo se descarga lo que está **LISTA**.
-4. Se **impiden claves duplicadas** y la undécima publicación (aviso visible en el editor).
-5. Encabezado con indicadores: **preparadas, listas, pendientes y espacios disponibles**.
-6. **Miniaturas reales** de cada diseño (se generan con la misma función que la vista previa y la descarga) y vista previa en **1080 × 1920**.
-7. La **confirmación se reinicia** al cambiar nombre, precio, unidad o fotografía.
-8. **Aviso al abandonar la página** (`beforeunload`) cuando hay publicaciones sin guardar de forma permanente.
-9. Estado y datos separados del renderizado; una sola función de dibujo; fotografías reducidas a 1600 px y liberadas al borrar o descartar.
+1. **Buscador por clave**: cada publicación tiene su botón **Buscar foto**; se escribe la consulta en español o inglés y se elige entre las miniaturas con su origen y licencia.
+2. **Búsqueda en lote** de las diez publicaciones con avance visible (*va 3 de 10*) y **cancelación** en caliente.
+3. **Sin resultados**: mensaje claro, consulta de la que se probó y alternativas (otras fuentes con la consulta ya escrita, búsqueda manual y carga desde el portapapeles).
+4. **Selección y reemplazo**: se puede cambiar de fotografía tantas veces como haga falta; el estado de la publicación y el aviso de "sin guardar" se actualizan.
+5. **Servicio local opcional** (`servidor/`, FastAPI): busca en Wikimedia Commons con licencia libre, cachea en memoria, respeta el ritmo del proveedor (semáforo de 3 y 1 petición por segundo) y **vuelve a servir la imagen desde el mismo origen** para que el lienzo no se manche y el PNG salga limpio.
+6. **Seguridad de descarga**: destino público (sin redes privadas, redirecciones una por una), firma real del archivo, límites de tamaño y dimensiones, validación con Pillow y agente de usuario con contacto (política de Wikimedia).
+7. **Sin servicio no hay caída**: `ABRIR.html` sigue funcionando en modo archivo; el buscador avisa y quedan las alternativas manuales.
+8. **Medición de eficacia** con productos reales del catálogo (`medir_lote.py`).
 
 ## Archivos
 
-- `ABRIR.html` — reescrito: bandeja, editor, vista previa, indicadores, miniaturas, `beforeunload` y logo incrustado (data-URI) sin cambios.
-- `QA.py` — reescrito: 16 pruebas (regresión U01 + los 14 QA obligatorios de U02 + revisión de interfaz).
-- `README.md`, `GUIA_VERO.md`, `ADR.md` (ADR-006), `ROADMAP.md`, `RUN_REPORT.md` — documentación actualizada.
+- `servidor/app.py`, `servidor/consulta.py`, `servidor/seguridad.py`, `servidor/proveedores/` (`base`, `commons`, `externos`, `manual`, `registro`) — **nuevos**: servicio de búsqueda y validación de imágenes.
+- `buscador.js`, `buscador.css` — **nuevos**: panel de búsqueda, lote, cancelación y alternativas.
+- `ABRIR.html` — panel de búsqueda, botón *Buscar foto* por publicación y enganche del buscador.
+- `instalar.sh`, `instalar.bat`, `iniciar.sh`, `iniciar.bat`, `requirements.txt` — **nuevos**: instalación y arranque del servicio.
+- `QA.py` — ampliado: sección C (U02B, 11 comprobaciones), sección D (guiones) y sección E (medición).
+- `medir_lote.py` — ampliado: medición por catálogo y por categoría.
+- `ADR.md` (ADR-007), `GUIA_VERO.md`, `INICIO.md`, `README.md`, `ROADMAP.md`, `RUN_REPORT.md` — documentación actualizada.
 - `productos.js`, `actualizar.py`, `logo.webp` — **sin cambios** (catálogo original intacto).
 
 ## Pruebas ejecutadas
 
-`python QA.py` con Chromium (Playwright, Linux), datos ficticios:
+`python QA.py` con Chromium (Playwright, Linux), datos ficticios. **44 comprobaciones, todas PASS**, más el informe de medición de la sección E.
+
+| Sección | Comprobaciones | Resultado |
+|---|---|---|
+| A · Regresión U01/U02 en modo archivo (sin servidor) | 16 | PASS |
+| B · La misma regresión servida por el servicio local | 16 | PASS |
+| C · U02B buscador de fotografías | 11 | PASS |
+| D · Guiones de instalación y arranque | 1 | PASS |
+| E · Medición con productos reales del catálogo | 0 (informe de medición) | PASS |
+
+Detalle de la sección C (U02B):
 
 | # | Prueba | Resultado |
 |---|---|---|
-| 01 | Regresión U01 (18 productos: limpieza de precio/aprobación al cambiar de clave y PNG 1080×1920) | PASS |
-| 02 | Agregar 10 productos distintos (preparadas 10, espacios 0) | PASS |
-| 03 | Impedir claves duplicadas | PASS |
-| 04 | Impedir agregar el producto número 11 | PASS |
-| 05 | Editar una publicación sin afectar las demás | PASS |
-| 06 | Eliminar una publicación con confirmación | PASS |
-| 07 | Subir y bajar de posición | PASS |
-| 08 | Validar publicaciones incompletas | PASS |
-| 09 | La confirmación se invalida al cambiar un dato | PASS |
-| 10 | Descargar individualmente una publicación lista | PASS |
-| 11 | Vista previa 1080 × 1920 | PASS |
-| 12 | Las fotografías no se mezclan entre publicaciones (miniaturas y vista previa, rojo vs azul) | PASS |
-| 13 | Funcionamiento sin conexión (red cortada, cero peticiones http) | PASS |
-| 14 | Un borrador puede completarse después | PASS |
-| 15 | Aviso antes de abandonar la página con publicaciones sin guardar | PASS |
-| 16 | Interfaz legible, sin desbordes ni errores de consola | PASS |
+| 01 | Búsqueda individual con resultados reales | PASS (8 resultados) |
+| 02 | Seleccionar una fotografía la aplica a la publicación | PASS |
+| 03 | Reemplazar la fotografía con otra búsqueda | PASS |
+| 04 | La aprobación comercial se reinicia al cambiar la foto | PASS |
+| 05 | Búsqueda por lote de 10 publicaciones | PASS (10 grupos) |
+| 06 | Cancelar la búsqueda en curso | PASS |
+| 07 | Mensaje claro y alternativas cuando no hay resultados | PASS |
+| 08 | Los proveedores externos entregan un enlace con la consulta | PASS |
+| 09 | Cargar una fotografía desde el portapapeles | PASS |
+| 10 | Exportar PNG 1080 × 1920 con la fotografía buscada | PASS (1.3 MB) |
+| 11 | Sin errores de JavaScript en la consola | PASS |
 
-Guardrails: sintaxis JS validada (`node --check`), sin recursos externos, logo incrustado verificado, sin residuos de depuración, consola del navegador sin errores.
+Guardrails: sintaxis JS validada (`node --check`), sintaxis Python validada (`py_compile`), consola del navegador sin errores, sin recursos externos en el modo archivo, logo incrustado verificado, sin residuos de depuración.
 
-## Limitaciones conocidas
+## Medición de eficacia (sección E)
 
-- Sin persistencia: al cerrar la página se pierde todo (fuera de alcance en U02).
-- La confirmación "dejar la página" depende del navegador; el aviso se muestra cuando el navegador lo permite.
-- Las fotografías se reducen a 1600 px (el PNG final se dibuja a 1080 × 1920); no se reescala el original.
-- Sin ZIP, calendario, base de datos, búsqueda de fotos ni integraciones (fuera de alcance).
+Con la consulta que sale del catálogo (marca, modelo, color, presentación), en servicio recién estrenado:
+
+| Métrica | Valor |
+|---|---|
+| Productos consultados | 10 |
+| Con resultados | 0 |
+| Coincidencia exacta verificable | 0 |
+| Tiempo total | 15.1 s |
+
+Con una consulta genérica por categoría (`folder`, `highlighter marker`, `whiteboard marker`, `ballpoint pen`): **9 de 10 con resultados, ninguno del producto concreto** (por ejemplo, `Folder-dynamic-clay.png`).
+
+**Lectura:** el buscador automático sirve para parejas de papelería y material genérico, pero **no encuentra la fotografía del producto del catálogo**. La fotografía real sigue siendo trabajo de Vero (o una fotografía del proveedor). El valor de U02B está en la búsqueda por lote, en las alternativas y en el portapapeles: quita pasos, no elimina el criterio comercial.
 
 ## Pendientes
 
-- Repetir `QA.py` en **Windows** con Edge y Chrome antes de dar PASS a U01 y U02 en ese sistema.
-- Validación visual de Vero con fotos reales autorizadas.
+- **Windows y Edge sin probar.** El servicio local, `instalar.bat` e `iniciar.bat` están escritos pero sin ejecutar en Windows: no se puede marcar PASS en Windows.
+- Prueba en campo con el catálogo completo (10 búsquedas reales y cronómetro de preparación).
+- Ampliar la fuente de archivos libres (hoy solo Wikimedia Commons).
 
 ## Riesgos
 
-- El logo vive incrustado como data-URI en `ABRIR.html`: si cambia el logo hay que regenerarlo.
-- `productos.js` sigue siendo la fuente del catálogo; cualquier recarga del Excel debe seguir usándolo sin modificarlo a mano.
+| Riesgo | Mitigación en esta unidad |
+|---|---|
+| Las fotos aproximadas se toman por la foto del producto | Cada resultado muestra su origen y licencia; la fotografía real la confirma Vero; la confirmación se reinicia al cambiar la foto. |
+| El servicio se cae o no hay red | Aviso claro y paso a búsqueda manual o portapapeles; el modo archivo sigue completo. |
+| Envejecimiento del proveedor (cambio de API o de política de uso) | La búsqueda está detrás de una interfaz de proveedores (`servidor/proveedores/`); se puede sumar o cambiar una fuente sin tocar la página. |
+| Consumo de memoria con fotografías grandes | El servicio limita tamaño y dimensiones; el navegador reduce a 1600 px y libera al borrar. |
+| Imagen ajena que mancha el lienzo | El servicio sirve la imagen desde el mismo origen. |
+| Ritmo del proveedor (bloqueos por exceso de peticiones) | Semáforo de 3, 1 petición por segundo, caché en memoria y agente con contacto. |
+
+## Historial
+
+- U01 · Plantilla vertical 1080 × 1920 — PASS en Linux.
+- U02 · Bandeja de 10 publicaciones — PASS en Linux (16 pruebas). Windows pendiente.
+- U02B · Buscador de fotografías — PASS en Linux (44 comprobaciones). Windows pendiente.
