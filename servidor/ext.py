@@ -21,6 +21,7 @@ def _ruta():
 
 
 def generar() -> str:
+    _ruta().parent.mkdir(parents=True, exist_ok=True)  # el directorio puede no existir aún
     token = secrets.token_urlsafe(24)
     _ruta().write_text(token, encoding="utf-8")
     return token

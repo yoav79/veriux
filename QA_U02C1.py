@@ -219,8 +219,8 @@ try:
     check('24 Veriux funciona sin extensión (interfaz intacta, botón presente)',
           'Bandeja de publicaciones' in html and 'bs_ext' in html)
     js = (root / 'buscador.js').read_text()
-    check('25 Sin chrome.runtime la página no se rompe (guardas en loteExtension)',
-          "typeof chrome==='undefined'" in js)
+    check('25 Sin extensión la página no se rompe (sin APIs de chrome en Veriux)',
+          'chrome.runtime' not in js and 'chrome.storage' not in js)
 
     # no hay secretos estáticos en el repositorio
     extension = (root / 'extension-chrome')

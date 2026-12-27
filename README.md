@@ -28,11 +28,17 @@ Sin el servicio, `ABRIR.html` también funciona (doble clic): la bandeja, la con
 pip install playwright && playwright install chromium
 python QA.py
 python QA_U02C.py
+python QA_U02C1.py
+python QA_EXT_U02C1.py
 ```
 
 `QA.py` corre 44 comprobaciones en 5 secciones: regresión U01/U02 en modo archivo, la misma regresión servida por el servicio, U02B (búsqueda, selección, reemplazo, reinicio de aprobación, lote de 10, cancelación, sin resultados, portapapeles, exportación, consola limpia), guiones de instalación/arranque y medición de eficacia con productos reales del catálogo. Usa datos ficticios y el logo como imagen de prueba.
 
 `QA_U02C.py` cubre los 15 puntos de la biblioteca (guardar, persistencia tras reinicio, recuperación sin internet, duplicados, múltiples fotos por producto, principal, desasociar, asociaciones compartidas, claves con espacios y ceros, cambio de descripción, publicación con foto guardada y datos fuera de Git) en un directorio temporal aislado.
+
+`QA_U02C1.py` (27 comprobaciones) cubre el contrato de la extensión de Chrome por API: token de vinculación, rechazo sin autorización, bandeja de sesión, guardado pendiente de aprobación, reutilización por hash, revocación, manifiesto con permisos mínimos y ausencia de secretos estáticos.
+
+`QA_EXT_U02C1.py` (18 comprobaciones) cubre por API las partes reutilizables de la batería de navegador: origen `chrome-extension://` limitado a las rutas de la extensión, código de vinculación solo para la interfaz local, guardado pendiente con procedencia `extension`, no principal hasta aprobar, principal y con foto tras aprobar, revocación y puerto configurable. Corre sin Chrome, sin perfil personal y sin contenido de Google: directorio temporal nuevo por ejecución, datos aislados por `VERIUX_DATA_DIR`, puerto configurable con `VERIUX_QA_PORT` y limpieza de lo que la propia prueba abre.
 
 ## Repositorio
 
@@ -43,4 +49,4 @@ python QA_U02C.py
 `AGENTS.md` (reglas), `ADR.md` (decisiones), `ROADMAP.md`, `RUN_REPORT.md` (evidencia), `GUIA_VERO.md` (guía de uso).
 
 ## Extensión de Chrome (U02C.1)
-Carpeta `extension-chrome/`: captura asistida desde Google Imágenes con clic derecho → «Enviar a Veriux». Instalación local descomprimida, guía en `GUIA_EXTENSION_VERO.md`. Las fotografías entran pendientes de aprobación a la biblioteca; sin la extensión Veriux funciona igual que antes.
+Carpeta `extension-chrome/`: captura asistida desde Google Imágenes con clic derecho → «Enviar a Veriux». Instalación local descomprimida, guía en `GUIA_EXTENSION_VERO.md`. Las fotografías entran pendientes de aprobación a la biblioteca; sin la extensión Veriux funciona igual que antes. Permisos mínimos (`contextMenus`, `storage`, `alarms` + `127.0.0.1`/`localhost`), puerto del servicio configurable en el popup y confirmación explícita de la fotografía antes de guardarla en una sesión de lote. Pendientes: transferencia automática del lote desde Veriux, captura HTTPS completa dentro del navegador, menú contextual nativo, Google Imágenes con interacción humana, Chrome estable y Windows.

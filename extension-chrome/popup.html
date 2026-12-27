@@ -11,6 +11,12 @@
 <section id="conexion">
   <span id="cx_punto" class="punto off"></span>
   <span id="cx_texto">Buscando Veriux…</span>
+  <div>
+    <label>Puerto del servicio (normalmente 8765)
+      <input id="puerto" type="number" min="1024" max="65535" value="8765">
+    </label>
+    <button id="btn_puerto" class="sec">Guardar puerto</button>
+  </div>
   <div id="vinculo" hidden>
     <label>Código de vinculación (lo copias desde Veriux)</label>
     <input id="token" autocomplete="off" spellcheck="false">

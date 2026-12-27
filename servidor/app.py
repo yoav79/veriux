@@ -39,8 +39,17 @@ async def origen_y_host(request: Request, call_next):
         return PlainTextResponse("Host no permitido.", status_code=403)
     origen = request.headers.get("origin")
     if origen:
+        esquema = origen.split("://")[0].lower()
         base_origen = origen.split("://")[-1].split(":")[0].lower()
-        if base_origen not in ("127.0.0.1", "localhost"):
+        # chrome-extension:// es un origen del navegador en ESTA máquina, pero
+        # solo para las rutas de integración de la extensión (/api/ext/*,
+        # /api/imagen y /api/estado). Las demás rutas de Veriux no son
+        # accesibles desde una extensión: se rejectan por completo.
+        if esquema == "chrome-extension":
+            if not request.url.path.startswith(("/api/ext/", "/api/imagen",
+                                                 "/api/estado")):
+                return PlainTextResponse("Origen no permitido.", status_code=403)
+        elif base_origen not in ("127.0.0.1", "localhost"):
             return PlainTextResponse("Origen no permitido.", status_code=403)
     return await call_next(request)
 

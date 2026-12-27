@@ -48,8 +48,6 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 });
 
 /* ------------------------------------------ sesión de lote */
-/* La bandeja de Veriux envía la lista; el worker la guarda y abre
-   Google Imágenes en UNA pestaña administrada. */
 chrome.runtime.onMessage.addListener((msg, _rem, responder) => {
   (async () => {
     if (msg && msg.tipo === 'lote-iniciar') {

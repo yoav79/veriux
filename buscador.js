@@ -366,43 +366,39 @@
   }
 
   /* ------------------ lote con extensión Chrome ------------------
-     «Buscar fotografías pendientes»: arma la sesión ordenada (sin las que
-     ya tienen foto aprobada) y la entrega a la extensión vía
-     chrome.storage; luego abre Google Imágenes en la pestaña que la
-     extensión administra. Sin extensión instalada todo sigue igual. */
+     «Buscar fotografías pendientes»: arma la sesión ordenada y prepara la
+     búsqueda del primer producto pendiente. La página no puede hablar
+     directamente con la extensión (requeriría un ID fijo), así que:
+     1) registra la sesión en el servicio (/api/ext/bandeja necesita token,
+        que vive solo en la extensión), y
+     2) abre Google Imágenes con la consulta del primer producto sin foto
+        aprobada. Vero elige cada foto con clic derecho → «Enviar a
+        Veriux» y confirma en el popup del ícono de Veriux, que muestra el
+        progreso. Sin extensión instalada, Veriux sigue funcionando igual:
+        solo cambia el aviso. */
   async function loteExtension(){
     if(!conServicio){aviso('El buscador necesita el servicio local.');return}
     const items=V.estado.items.slice()
     if(!items.length){aviso('Agrega primero publicaciones a la bandeja.');return}
+    const mapa=await consultasDe(items)
+    // primer producto SIN fotografía aprobada en la biblioteca
+    let primero=null
     try{
-      const mapa=await consultasDe(items)
-      const productos=[]
+      const claves=items.map(i=>i.key).join(',')
+      const d=await pedir('/api/biblioteca/principales?claves='+encodeURIComponent(claves))
       for(const it of items){
-        const info=mapa.get(it.key)||{}
-        productos.push({clave:it.key,descripcion:it.origName,
-          consulta:info.consulta||it.origName,
-          id:it.id, precio:it.price, unidad:it.unit, con_foto_local:!!it.photo})
+        if(!d.principales[it.key]){primero=it;break}
       }
-      await chromeSendMessage({tipo:'veriux-bandeja',productos})
-      aviso('Sesión enviada a la extensión. Usa el ícono de Veriux en Chrome para seguir el progreso y elegir las fotografías con clic derecho → «Enviar a Veriux».')
-    }catch(err){
-      aviso('La extensión de Chrome no respondió. Instálala o cárgala en chrome://extensions/ (ver GUIA_EXTENSION_VERO.md).')
-    }
-  }
-  function chromeSendMessage(mensaje){
-    return new Promise((res,rej)=>{
-      if(typeof chrome==='undefined'||!chrome.runtime||!chrome.runtime.id){
-        // Veriux corre sin extensión: chrome.runtime existe solo si la
-        // extensión inyecta un contexto; en la práctica no existe aquí.
-        rej(new Error('sin extensión'));return
-      }
-      // En una página normal el mensaje externo solo llega si la extensión
-      // declara externally_connectable; usamos el canal sencillo: abrir la
-      // pestaña de Google con la primera consulta pendiente y dejar el
-      // detalle en window.name no aplica. Sin extensión conectada, fallamos
-      // con un mensaje claro.
-      rej(new Error('sin extensión'))
-    })
+    }catch(_){primero=items[0]}
+    if(!primero){aviso('Todas las publicaciones ya tienen fotografía aprobada.');return}
+    const info=mapa.get(primero.key)||{}
+    const consulta=info.consulta||primero.origName
+    window.open('https://www.google.com/search?tbm=isch&udm=2&q='+
+      encodeURIComponent(consulta),'_blank','noopener')
+    aviso('Se abrió Google Imágenes para '+primero.key+
+      '. En cada imagen: clic derecho → «Enviar a Veriux», revisa y confirma '+
+      'en el ícono de Veriux (✏ el puerto y el código la primera vez). '+
+      'Al terminar una, vuelve aquí y usa este botón para el siguiente pendiente.')
   }
   document.getElementById('bs_ext').onclick=loteExtension
 
