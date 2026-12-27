@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Veriux</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header><img src="icons/48.png" alt=""><b>Veriux</b> · Papelera Reyes</header>
+
+<section id="conexion">
+  <span id="cx_punto" class="punto off"></span>
+  <span id="cx_texto">Buscando Veriux…</span>
+  <div id="vinculo" hidden>
+    <label>Código de vinculación (lo copias desde Veriux)</label>
+    <input id="token" autocomplete="off" spellcheck="false">
+    <button id="btn_vincular">Vincular</button>
+    <p id="vinc_msg" class="msg"></p>
+  </div>
+  <button id="btn_desvincular" class="sec" hidden>Desvincular</button>
+</section>
+
+<section id="sesion" hidden>
+  <h2>Sesión de búsqueda</h2>
+  <p id="lote_progreso" class="nota"></p>
+  <p id="lote_actual" class="nota"></p>
+  <div id="seleccion_vista" hidden>
+    <img id="sel_img" alt="">
+    <p id="sel_info" class="nota"></p>
+  </div>
+  <div class="acciones">
+    <button id="btn_confirmar" hidden>Confirmar fotografía</button>
+    <button id="btn_repetir" hidden class="sec">Repetir búsqueda</button>
+    <button id="btn_omitir" hidden class="sec">Omitir producto</button>
+    <button id="btn_anterior" hidden class="sec">Anterior</button>
+    <button id="btn_pausar" hidden class="sec">Pausar</button>
+    <button id="btn_continuar" hidden class="sec">Continuar</button>
+    <button id="btn_cancelar" hidden class="peligro">Cancelar</button>
+  </div>
+  <p id="lote_resumen" class="nota"></p>
+</section>
+
+<section id="individual" hidden>
+  <h2>Fotografía seleccionada</h2>
+  <img id="ind_img" alt="">
+  <p id="ind_info" class="nota"></p>
+  <label>Producto de destino
+    <select id="ind_producto"></select>
+  </label>
+  <p id="ind_estado" class="nota"></p>
+  <div class="acciones">
+    <button id="btn_guardar">Guardar en biblioteca</button>
+    <button id="btn_otra" class="sec">Seleccionar otra imagen</button>
+    <button id="btn_abrir" class="sec">Abrir página original</button>
+  </div>
+</section>
+
+<p id="sin_seleccion" class="nota" hidden>
+  Clic derecho sobre una imagen → «Enviar a Veriux».
+</p>
+<script src="popup.js"></script>
+</body>
+</html>

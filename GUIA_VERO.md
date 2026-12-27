@@ -60,3 +60,6 @@ La biblioteca guarda las fotos que ya confirmaste en **tu propio equipo**, para 
 - Los contadores de arriba dicen cuántas fotos aprobadas llevas del catálogo que cargaste en la sesión, y su porcentaje de cobertura.
 - Si cambia la descripción de un producto, su asociación se marca **Revisar** para que la vuelvas a confirmar.
 - Las fotos guardadas no se pierden al actualizar la aplicación.
+
+## Extensión de Chrome (U02C.1)
+Para buscar fotos directamente en Google y mandarlas a Veriux con clic derecho: sigue `GUIA_EXTENSION_VERO.md`. Las fotos llegan pendientes y las apruebas en la sección Biblioteca de fotografías.

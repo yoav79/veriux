@@ -43,3 +43,23 @@ Las fotos aprobadas se guardan una sola vez en el equipo y se reutilizan sin int
 - **Windows sin probar** en este equipo (no se marca PASS).
 - QA de regresión U02B depende de la red de Wikimedia: puede fallar intermitente por red; hay reintento.
 - Eliminación física de fotos huérfanas y asociación multi-producto con confirmación explícita en UI quedan para unidad futura.
+
+## U02C.1 · Extensión de Chrome para captura asistida (Linux)
+### Implementado
+- `extension-chrome/`: MV3 (manifest.json, background.js, popup.html/js/css, icons, README). Menú contextual «Enviar a Veriux» sobre imágenes; popup con estado de conexión, vista previa, resolución real, procedencia, producto de destino y acciones. Estado de sesión en `chrome.storage.session` (sobrevive a la suspensión del service worker). Sin frameworks, sin telemetría, sin código remoto.
+- Permisos mínimos: `contextMenus`, `storage`, `alarms` + host solo `127.0.0.1`/`localhost`. Los bytes de la imagen los descarga el servicio local (`/api/imagen`, validación SSRF/tamaño/firma existente); la extensión no pide acceso a todos los sitios ni toca Google por su cuenta.
+- Vinculación: token aleatorio por instalación (`servidor/ext.py`, guardado en `VERIUX_DATA_DIR/token_ext.txt`, nunca en el repositorio), endpoints `/api/ext/vincular`, `/api/ext/token-visible` (solo interfaz local), `/api/ext/revocar` (revocación). Se rechaza sin cabecera Origin local.
+- Guardado: `/api/ext/guardar` reutiliza `biblioteca.incorporar`; toda fotografía entra **PENDIENTE** de aprobación (nunca se aprueba sola); duplicados por SHA-256 y reutilización idempotente; metadatos por cabeceras (clave, descripción, procedencia `extension`, URL de origen, sesión, operación).
+- Sesión de lote: `/api/ext/bandeja` recibe los productos de la bandeja (clave, descripción, consulta preparada) y marca los que ya tienen foto aprobada; el botón **«Buscar fotografías pendientes»** (`bs_ext`) en Veriux arma y envía la sesión. La sesión guarda sesión/operación/clave/pestaña; controles de pausa, continuar, omitir, anterior, repetir búsqueda, cancelar y confirmación explícita antes de guardar.
+- Veriux funciona exactamente igual sin la extensión instalada.
+- Documentación: ADR-009, ROADMAP (U02C.1), README, GUIA_VERO, GUIA_EXTENSION_VERO (instalación, vinculación, primera búsqueda, actualizar, desvincular).
+
+### QA (QA_U02C1.py, directorio temporal aislado)
+27/27 PASS + regresiones completas U01/U02/U02B (QA.py) y U02C (QA_U02C.py): token y vinculación, rechazo sin autorización (guardar y bandeja), bandeja con claves/consultas/pendientes, guardado pendiente, reintento sin duplicado, reutilización por hash, recuperación de imagen, aprobación manual y reflejo en bandeja, rechazo de archivo falso, revocación (extensión vieja rechazada, código cambia), interfaz intacta sin extensión, sin secretos estáticos, manifest con permisos mínimos.
+### Pruebas manuales pendientes (no automatizables aquí, NO marcadas PASS)
+Menú contextual nativo en Chrome real; carga real de la extensión en chrome://extensions; Google Imágenes real (búsqueda, miniatura vs original, baja resolución, imagen inaccesible); sesión completa de 10 productos en navegador; cambio de pestaña y eliminación de producto durante búsqueda; recuperación tras suspensión del service worker; exportación PNG posterior; **Windows sin probar**.
+### Pendientes y riesgos
+- El popup usa `chrome.action.openPopup()` (Chrome 127+); en versiones anteriores Vero abre el ícono manualmente.
+- La sesión de lote en la página de Veriux queda registrada vía `chromeSendMessage`; sin `externally_connectable`, el canal página→extensión se deja documentado: la guía indica vincular y usar el popup. El flujo principal (clic derecho → guardar → aprobar en Veriux) funciona sin ese canal.
+- Baja resolución se informa con umbral fijo de 640 px en el popup (lado Veriux usa el `UMBRAL_BAJA` del servidor al validar).
+- GIT: commit atómico local, sin datos operativos ni perfiles; sin push.

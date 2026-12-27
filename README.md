@@ -41,3 +41,6 @@ python QA_U02C.py
 ## Documentos
 
 `AGENTS.md` (reglas), `ADR.md` (decisiones), `ROADMAP.md`, `RUN_REPORT.md` (evidencia), `GUIA_VERO.md` (guía de uso).
+
+## Extensión de Chrome (U02C.1)
+Carpeta `extension-chrome/`: captura asistida desde Google Imágenes con clic derecho → «Enviar a Veriux». Instalación local descomprimida, guía en `GUIA_EXTENSION_VERO.md`. Las fotografías entran pendientes de aprobación a la biblioteca; sin la extensión Veriux funciona igual que antes.

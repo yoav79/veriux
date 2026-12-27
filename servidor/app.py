@@ -20,6 +20,7 @@ from . import consulta as consultas
 from .proveedores import registro
 from . import seguridad
 from . import biblioteca
+from . import ext
 
 RAIZ = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
@@ -83,6 +84,12 @@ async def biblioteca_js():
 @app.get("/buscador.css")
 async def buscador_css():
     return FileResponse(RAIZ / "buscador.css", media_type="text/css")
+
+
+@app.get("/popup.js")
+async def popup_ext():
+    return FileResponse(RAIZ / "extension-chrome" / "popup.js",
+                        media_type="application/javascript")
 
 
 @app.get("/logo.webp")
@@ -387,3 +394,123 @@ async def biblioteca_imagen(foto_id: str, tipo: str):
             "webp": "image/webp"}.get(ext, "application/octet-stream")
     return FileResponse(ruta, media_type=mime,
                         headers={"Cache-Control": "private, max-age=3600"})
+
+
+# ------------------------------------------- extensión Chrome (U02C.1)
+def _token_petición(request: Request) -> str:
+    return (request.headers.get("x-veriux-token") or "").strip()
+
+
+def _no_autorizado():
+    return JSONResponse(
+        {"error": "Extensión no vinculada. Copia el código desde Veriux "
+                  "(botón «Vincular extensión») y pégalo en la extensión."},
+        status_code=403)
+
+
+@app.get("/api/ext/token")
+async def ext_token(x_token: str = ""):
+    """Lee el token actual SOLO si quien pregunta ya lo conoce (tras una
+    revocación, para volver a copiarlo). Nunca lo entrega sin credencial."""
+    if not ext.validar(x_token):
+        return JSONResponse({"error": "Sin autorización para leer el token."},
+                            status_code=403)
+    return {"token": ext.obtener()}
+
+
+@app.post("/api/ext/vincular")
+async def ext_vincular(request: Request):
+    """Confirma que la extensión tiene el token correcto (código pegado por
+    Vero). No revela el token; solo lo valida."""
+    cuerpo = await request.json()
+    if not ext.validar(str(cuerpo.get("token") or "")):
+        return JSONResponse({"ok": False, "error": "Código de vinculación "
+                             "incorrecto o caducado (revoca y vuelve a "
+                             "copiar)."}, status_code=403)
+    return {"ok": True, "directorio": str(biblioteca.directorio_datos())}
+
+
+@app.post("/api/ext/revocar")
+async def ext_revocar(request: Request):
+    """Revoca el token vigente y genera uno nuevo (solo desde la misma
+    máquina; el navegador de la extensión queda desvinculado)."""
+    cuerpo = await request.json()
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    ext.revocar()
+    return {"ok": True}
+
+
+@app.get("/api/ext/token-visible")
+async def ext_token_visible(request: Request):
+    """Devuelve el token SÓLO cuando la petición proviene de la propia
+    interfaz Veriux servida por este servidor (sin cabecera Origin externa
+    y con el middleware de host ya validado). La extensión NUNCA debe usar
+    este endpoint: valida con /api/ext/vincular."""
+    origen = request.headers.get("origin")
+    if origen:  # la extensión envía Origin chrome-extension://…
+        base = origen.split("://")[-1].split(":")[0].lower()
+        if base not in ("127.0.0.1", "localhost"):
+            return JSONResponse({"error": "Solo la interfaz local puede "
+                                 "mostrar el código de vinculación."},
+                                status_code=403)
+    return {"token": ext.obtener()}
+
+
+@app.post("/api/ext/bandeja")
+async def ext_bandeja(request: Request):
+    """Productos de la bandeja enviados por Veriux para la sesión de lote:
+    clave, descripción, consulta preparada y si ya tienen foto aprobada."""
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    cuerpo = await request.json()
+    productos = cuerpo.get("productos") or []
+    if not isinstance(productos, list):
+        return JSONResponse({"error": "Lista de productos inválida."},
+                            status_code=400)
+    claves = [str(p.get("clave") or "").strip() for p in productos[:10]
+              if isinstance(p, dict) and str(p.get("clave") or "").strip()]
+    principales = biblioteca.principales(claves)
+    salida = []
+    for p in productos[:10]:
+        clave = str(p.get("clave") or "").strip()
+        if not clave:
+            continue
+        salida.append({
+            "clave": clave,
+            "descripcion": str(p.get("descripcion") or "")[:500],
+            "consulta": str(p.get("consulta") or "")[:200],
+            "con_foto": clave in principales,
+            "foto_id": principales[clave]["foto_id"] if clave in principales else None,
+        })
+    return {"productos": salida, "pendientes": sum(
+        1 for p in salida if not p["con_foto"])}
+
+
+@app.post("/api/ext/guardar")
+async def ext_guardar(request: Request):
+    """Guarda en la biblioteca una imagen capturada por la extensión.
+    Cuerpo binario; metadatos en cabeceras. El token va en x-veriux-token.
+    La fotografía entra PENDIENTE de aprobación (nunca se aprueba sola);
+    Vero la aprueba después desde Veriux."""
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    datos = await request.body()
+    clave = (request.headers.get("x-veriux-clave") or "").strip()[:120]
+    descripcion = (request.headers.get("x-veriux-descripcion") or "").strip()[:500]
+    nombre = (request.headers.get("x-veriux-nombre") or "fotografia").strip()[:255]
+    url_origen = (request.headers.get("x-veriux-url") or None)
+    sesion = (request.headers.get("x-veriux-sesion") or "")[:40]
+    operacion = (request.headers.get("x-veriux-operacion") or "")[:64]
+    if not clave:
+        return JSONResponse({"error": "Falta la clave del producto."},
+                            status_code=400)
+    try:
+        registro_foto = biblioteca.incorporar(
+            datos, clave, descripcion, nombre, "extension",
+            url_origen, None, aprobada=False)
+    except seguridad.ContenidoInvalido as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    # idempotencia: la misma operación no crea una segunda asociación
+    return {"ok": True, "foto": registro_foto, "sesion": sesion,
+            "operacion": operacion}

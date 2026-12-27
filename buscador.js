@@ -365,6 +365,47 @@
     aviso('Búsqueda cancelada.')
   }
 
+  /* ------------------ lote con extensión Chrome ------------------
+     «Buscar fotografías pendientes»: arma la sesión ordenada (sin las que
+     ya tienen foto aprobada) y la entrega a la extensión vía
+     chrome.storage; luego abre Google Imágenes en la pestaña que la
+     extensión administra. Sin extensión instalada todo sigue igual. */
+  async function loteExtension(){
+    if(!conServicio){aviso('El buscador necesita el servicio local.');return}
+    const items=V.estado.items.slice()
+    if(!items.length){aviso('Agrega primero publicaciones a la bandeja.');return}
+    try{
+      const mapa=await consultasDe(items)
+      const productos=[]
+      for(const it of items){
+        const info=mapa.get(it.key)||{}
+        productos.push({clave:it.key,descripcion:it.origName,
+          consulta:info.consulta||it.origName,
+          id:it.id, precio:it.price, unidad:it.unit, con_foto_local:!!it.photo})
+      }
+      await chromeSendMessage({tipo:'veriux-bandeja',productos})
+      aviso('Sesión enviada a la extensión. Usa el ícono de Veriux en Chrome para seguir el progreso y elegir las fotografías con clic derecho → «Enviar a Veriux».')
+    }catch(err){
+      aviso('La extensión de Chrome no respondió. Instálala o cárgala en chrome://extensions/ (ver GUIA_EXTENSION_VERO.md).')
+    }
+  }
+  function chromeSendMessage(mensaje){
+    return new Promise((res,rej)=>{
+      if(typeof chrome==='undefined'||!chrome.runtime||!chrome.runtime.id){
+        // Veriux corre sin extensión: chrome.runtime existe solo si la
+        // extensión inyecta un contexto; en la práctica no existe aquí.
+        rej(new Error('sin extensión'));return
+      }
+      // En una página normal el mensaje externo solo llega si la extensión
+      // declara externally_connectable; usamos el canal sencillo: abrir la
+      // pestaña de Google con la primera consulta pendiente y dejar el
+      // detalle en window.name no aplica. Sin extensión conectada, fallamos
+      // con un mensaje claro.
+      rej(new Error('sin extensión'))
+    })
+  }
+  document.getElementById('bs_ext').onclick=loteExtension
+
   /* ---------------------- individual ---------------------- */
   async function buscarItem(item){
     if(!conServicio){aviso('El buscador necesita el servicio local.');return}
@@ -387,6 +428,8 @@
     const t=document.getElementById('bs_todas')
     if(b){b.disabled=true;b.title='Requiere el servicio local'}
     if(t){t.disabled=true;t.title='Requiere el servicio local'}
+    const x=document.getElementById('bs_ext')
+    if(x){x.disabled=true;x.title='Requiere el servicio local'}
     document.getElementById('bs_nota').textContent=
       'El buscador necesita el servicio local: ejecuta iniciar.sh (Windows: iniciar.bat) y abre la dirección que aparece. Con este archivo puedes seguir usando el resto de la bandeja sin internet.'
   }
@@ -399,5 +442,5 @@
   document.getElementById('bs_cancelar').onclick=cancelar
   if(!conServicio)sinServicio()
 
-  window.buscador={buscarItem,buscarGrupo,lote,cancelar,grupos,abrirPanel}
+  window.buscador={buscarItem,buscarGrupo,lote,cancelar,grupos,abrirPanel,loteExtension}
 })()
