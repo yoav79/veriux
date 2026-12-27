@@ -86,3 +86,76 @@ Menú contextual nativo en Chrome real; carga real de la extensión en chrome://
 - La regresión de U02B depende de la red de Wikimedia: puede fallar intermitente por red.
 - El popup usa `chrome.action.openPopup()` (Chrome 127+); en versiones anteriores Vero abre el ícono manualmente.
 - Baja resolución se informa con umbral fijo de 640 px en el popup (lado Veriux usa el `UMBRAL_BAJA` del servidor al validar).
+
+## U02C.1-R01B.1 · Sesión persistente de búsqueda (backend, Linux)
+### Qué resuelve
+Veriux y la extensión de Chrome comparten una **sesión de búsqueda persistente**: el servicio local (FastAPI) es la autoridad del estado del lote y SQLite conserva el progreso, de modo que el trabajo sobrevive a un reinicio. La extensión pasa a ser cliente del servicio (no depende de la página). Unidad **solo backend**: no se tocó `ABRIR.html`, `buscador.js` ni `extension-chrome/`.
+
+### Modelo de datos (SQLite, misma base que la biblioteca)
+- `lotes`: id, estado (`READY`/`ACTIVE`/`PAUSED`/`COMPLETED`/`CANCELLED`), creado, actualizado, terminado.
+- `lote_productos`: id, lote_id, clave, descripcion, consulta, posicion, estado (`PENDING`/`SEARCHING`/`CAPTURED`/`REUSED`/`SKIPPED`), foto_id, actualizado.
+- `lote_operaciones`: operacion, lote_id, producto_id, clave, foto_id, contenido, creado (idempotencia de capturas).
+- Inicialización idempotente; **no borra** la biblioteca existente. Sin precios ni costos en el lote.
+
+### Contratos API (documentación para R01B.2)
+Dos familias separadas. Las rutas `/api/lote/*` son de la **interfaz local** (las valida el middleware de Host y Origen ya existente; el origen `chrome-extension://` recibe 403). Las rutas `/api/ext/lote/*` son de la **extensión** y exigen `x-veriux-token` (sin token o con token erróneo → 403; el token se revoca con `POST /api/ext/revocar`).
+
+Responses: `200` con el objeto indicado, `400` regla violada, `403` sin autorización, `404` lote o producto inexistente, `409` conflicto (lote ya finalizado, lote ya iniciado, otro lote vigente, operación repetida incompatible, producto ya cerrado). El error va como `{"error": "..."}`.
+
+#### Interfaz local
+| Operación | Petición | Respuesta |
+|---|---|---|
+| Crear lote | `POST /api/lote/crear` `{"productos":[{"clave":"AC 010","descripcion":"PASTA","consulta":"pasta"}]}` | `{"lote_id":"…","estado":"READY","creado":"…","actualizado":"…","terminado":null,"productos":[…],"resumen":{…}}` |
+| Lote vigente | `GET /api/lote/vigente` | `{"lote": {…} \| null}` |
+| Lote por id | `GET /api/lote/{lote_id}` | lote completo (productos en orden + resumen) |
+| Resumen | `GET /api/lote/{lote_id}/resumen` | `{"lote_id","estado","total","pendientes","en_busqueda","capturados","reutilizados","omitidos","cerrados","producto_actual","porcentaje_avance","creado","actualizado","terminado"}` |
+| Iniciar / Pausar / Continuar / Cancelar | `POST /api/lote/{lote_id}/iniciar` (idem `pausar`, `continuar`, `cancelar`) | lote completo con el `estado` nuevo |
+| Omitir | `POST /api/lote/{lote_id}/omitir` `{"clave":"AC 010"}` | lote completo |
+| Cambiar consulta | `POST /api/lote/{lote_id}/consulta` `{"clave":"AC 010","consulta":"pasta barrilito"}` | producto actualizado |
+
+Producto devuelto: `{"producto_id","lote_id","clave","descripcion","consulta","posicion","estado","foto_id","actualizado"}`.
+
+#### Extensión (cabecera `x-veriux-token`)
+| Operación | Petición | Respuesta |
+|---|---|---|
+| Lote vigente | `GET /api/ext/lote/vigente` | `{"lote": {…} \| null}` |
+| Lote por id | `GET /api/ext/lote/{lote_id}` | lote completo |
+| Resumen | `GET /api/ext/lote/{lote_id}/resumen` | resumen (mismo objeto que arriba) |
+| Siguiente producto | `POST /api/ext/lote/{lote_id}/siguiente` | `{"lote_id","producto":{…}\|null,"completado":false,"resumen":{…}}` |
+| Capturar | `POST /api/ext/lote/{lote_id}/captura` (cuerpo binario) | `{"ok":true,"repetido":false,"lote_id","producto":{…},"foto_id":"…","resumen":{…}}` |
+| Omitir | `POST /api/ext/lote/{lote_id}/omitir` `{"clave":"AC 010"}` | lote completo |
+| Iniciar / Pausar / Continuar / Cancelar | `POST /api/ext/lote/{lote_id}/iniciar` (idem) | lote completo |
+
+Cabeceras de `captura`: `x-veriux-token`, `x-veriux-clave` (obligatoria), `x-veriux-operacion` (identificador de operación, obligatorio), `x-veriux-nombre`, `x-veriux-descripcion`, `x-veriux-url` (opcionales) y, en vez de cuerpo binario, `x-veriux-foto-id` para reutilizar una fotografía ya guardada (debe estar asociada a esa clave; si no, 400). Enviar imagen y `x-veriux-foto-id` a la vez → 400.
+
+Ejemplo de captura:
+```http
+POST /api/ext/lote/8f3c1a2b4d5e6f70/captura
+x-veriux-token: <token vigente>
+x-veriux-clave: AC 010
+x-veriux-operacion: 3f9a-uuid-de-la-operacion
+x-veriux-nombre: captura.png
+Content-Type: image/png
+
+<bytes PNG>
+```
+
+### Reglas y transiciones
+- Un solo lote **no finalizado** por instalación (crear otro → 409). Los lotes finalizados se conservan.
+- Máximo 10 productos; claves duplicadas → 400; orden original de la bandeja conservado; espacios internos y ceros de las claves intactos.
+- Productos con fotografía principal **aprobada** → `REUSED` (no se vuelven a buscar). Si todos la tienen, el lote nace `COMPLETED`.
+- `CAPTURED` significa «fotografía capturada», **no aprobada**: entra en la biblioteca pendiente de aprobación comercial.
+- La captura es **idempotente** por `x-veriux-operacion`: repetirla con el mismo contenido no duplica efectos (`repetido: true`, mismo `foto_id`); repetirla con contenido incompatible → 409. Si el guardado de la fotografía falla, el producto **no** se marca `CAPTURED`.
+- Nunca hay dos productos `SEARCHING` en el mismo lote: `siguiente` devuelve el producto ya en búsqueda (un doble clic no avanza dos posiciones).
+- Operaciones sobre lotes `COMPLETED`/`CANCELLED` → 409. El resumen calcula total, pendientes, en búsqueda, capturados, reutilizados, omitidos, producto actual y porcentaje de avance.
+
+### Validación (Linux; **Windows sin probar**, no se marca PASS)
+- `QA_LOTE.py` (nuevo, almacenamiento temporal aislado, SQLite y servicio reales): **32/32 PASS** — creación de 10 productos, rechazo del 11.º, claves duplicadas, segundo lote vigente, recuperación tras reiniciar del servicio, reutilización de fotos aprobadas, omisión, captura válida, captura repetida sin duplicar, contenido incompatible, foto de otra clave, pausa/continuación, cancelación, finalización, lote totalmente reutilizado, rechazo sin autorización, origen no permitido, conservación de la biblioteca y resumen con orden de productos.
+- Regresiones: `QA.py` 44/44 PASS, `QA_U02C.py` 17/17 PASS, `QA_U02C1.py` 27/27 PASS (esta última ya incluye las dos anteriores).
+- `python -m py_compile` de los archivos tocados: OK. `git diff --check`: sin errores de espacio en blanco.
+
+### Pendientes y riesgos
+- **R01B.2** (no iniciada): cliente de la extensión y verificación en navegador real.
+- La interfaz de Veriux (`ABRIR.html`, `buscador.js`) sigue sin usar la API del lote: hasta R01B.2 el lote se crea por API.
+- La regresión de U02B/U02C depende de la red de Wikimedia: puede fallar intermitente por red.
+- **Windows sin probar** en este equipo (no se marca PASS).

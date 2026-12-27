@@ -21,6 +21,7 @@ from .proveedores import registro
 from . import seguridad
 from . import biblioteca
 from . import ext
+from . import lote
 
 RAIZ = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
@@ -523,3 +524,239 @@ async def ext_guardar(request: Request):
     # idempotencia: la misma operación no crea una segunda asociación
     return {"ok": True, "foto": registro_foto, "sesion": sesion,
             "operacion": operacion}
+
+
+# ------------------------------- sesión de búsqueda (U02C.1-R01B.1)
+# El servicio es la autoridad del estado del lote; SQLite lo conserva.
+# Rutas /api/lote/*: solo la interfaz local (las valida el middleware de
+# host y origen). Rutas /api/ext/lote/*: la extensión, con token.
+def _error_lote(exc: lote.ErrorLote):
+    return JSONResponse({"error": exc.mensaje}, status_code=exc.codigo)
+
+
+async def _cuerpo(request: Request) -> dict:
+    try:
+        cuerpo = await request.json()
+    except Exception:
+        return {}
+    return cuerpo if isinstance(cuerpo, dict) else {}
+
+
+# ---------------------------------------------- interfaz local
+@app.post("/api/lote/crear")
+async def lote_crear(request: Request):
+    """Crea el lote desde la interfaz local. Un solo lote sin finalizar
+    por instalación, máximo 10 productos, sin claves duplicadas y en el
+    orden original de la bandeja. No guarda precios ni costos."""
+    cuerpo = await _cuerpo(request)
+    try:
+        return lote.crear(cuerpo.get("productos") or [])
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.get("/api/lote/vigente")
+async def lote_vigente():
+    """Lote no finalizado (el único que puede existir por instalación)."""
+    return {"lote": lote.vigente()}
+
+
+@app.get("/api/lote/{lote_id}")
+async def lote_detalle(lote_id: str):
+    """Lote por identificador: estado, productos en orden y progreso."""
+    try:
+        return lote.obtener(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.get("/api/lote/{lote_id}/resumen")
+async def lote_resumen(lote_id: str):
+    """Totales del lote: pendientes, en búsqueda, capturados, reutilizados,
+    omitidos, producto actual y porcentaje de avance."""
+    try:
+        return lote.resumen(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/lote/{lote_id}/iniciar")
+async def lote_iniciar(lote_id: str):
+    try:
+        return lote.iniciar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/lote/{lote_id}/pausar")
+async def lote_pausar(lote_id: str):
+    try:
+        return lote.pausar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/lote/{lote_id}/continuar")
+async def lote_continuar(lote_id: str):
+    try:
+        return lote.continuar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/lote/{lote_id}/cancelar")
+async def lote_cancelar(lote_id: str):
+    try:
+        return lote.cancelar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/lote/{lote_id}/omitir")
+async def lote_omitir(lote_id: str, request: Request):
+    """Omite un producto pendiente del lote."""
+    cuerpo = await _cuerpo(request)
+    try:
+        return lote.omitir(lote_id, str(cuerpo.get("clave") or ""))
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/lote/{lote_id}/consulta")
+async def lote_consulta(lote_id: str, request: Request):
+    """Cambia la consulta de búsqueda de un producto del lote."""
+    cuerpo = await _cuerpo(request)
+    try:
+        return lote.modificar_consulta(
+            lote_id, str(cuerpo.get("clave") or ""),
+            str(cuerpo.get("consulta") or ""))
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+# ------------------------------------------------- extensión Chrome
+@app.get("/api/ext/lote/vigente")
+async def ext_lote_vigente(request: Request):
+    """Lote vigente que la extensión debe seguir. Requiere token."""
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    return {"lote": lote.vigente()}
+
+
+@app.get("/api/ext/lote/{lote_id}")
+async def ext_lote_detalle(lote_id: str, request: Request):
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    try:
+        return lote.obtener(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.get("/api/ext/lote/{lote_id}/resumen")
+async def ext_lote_resumen(lote_id: str, request: Request):
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    try:
+        return lote.resumen(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/ext/lote/{lote_id}/siguiente")
+async def ext_lote_siguiente(lote_id: str, request: Request):
+    """Siguiente producto pendiente. Si ya hay uno en búsqueda se devuelve
+    el mismo: un doble clic no avanza dos posiciones."""
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    try:
+        return lote.siguiente(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/ext/lote/{lote_id}/iniciar")
+async def ext_lote_iniciar(lote_id: str, request: Request):
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    try:
+        return lote.iniciar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/ext/lote/{lote_id}/pausar")
+async def ext_lote_pausar(lote_id: str, request: Request):
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    try:
+        return lote.pausar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/ext/lote/{lote_id}/continuar")
+async def ext_lote_continuar(lote_id: str, request: Request):
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    try:
+        return lote.continuar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/ext/lote/{lote_id}/cancelar")
+async def ext_lote_cancelar(lote_id: str, request: Request):
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    try:
+        return lote.cancelar(lote_id)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/ext/lote/{lote_id}/omitir")
+async def ext_lote_omitir(lote_id: str, request: Request):
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    cuerpo = await _cuerpo(request)
+    try:
+        return lote.omitir(lote_id, str(cuerpo.get("clave") or ""))
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
+@app.post("/api/ext/lote/{lote_id}/captura")
+async def ext_lote_captura(lote_id: str, request: Request):
+    """Registra la fotografía capturada de un producto del lote.
+
+    Cuerpo binario con cabeceras x-veriux-clave, x-veriux-operacion y
+    x-veriux-token; opcionalmente x-veriux-foto-id para reutilizar una
+    fotografía ya guardada (debe estar asociada a esa clave). La fotografía
+    entra PENDIENTE de aprobación comercial: CAPTURED no es foto aprobada.
+    Si el guardado falla, el producto NO se marca CAPTURED."""
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    datos = await request.body()
+    clave = (request.headers.get("x-veriux-clave") or "").strip()[:120]
+    operacion = (request.headers.get("x-veriux-operacion") or "").strip()[:64]
+    nombre = (request.headers.get("x-veriux-nombre") or "captura").strip()[:255]
+    descripcion = (request.headers.get("x-veriux-descripcion") or "").strip()[:500]
+    url_origen = (request.headers.get("x-veriux-url") or None)
+    foto_id = (request.headers.get("x-veriux-foto-id") or "").strip()[:64]
+    if not clave:
+        return JSONResponse({"error": "Falta la clave del producto."},
+                            status_code=400)
+    if datos and foto_id:
+        return JSONResponse({"error": "Indica la imagen o la fotografía, "
+                            "no las dos."}, status_code=400)
+    try:
+        return lote.capturar(
+            lote_id, clave, operacion,
+            datos=datos if datos else None,
+            foto_id=foto_id or None, descripcion=descripcion,
+            nombre=nombre, url_origen=url_origen)
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+    except seguridad.ContenidoInvalido as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
