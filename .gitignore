@@ -8,3 +8,6 @@ Thumbs.db
 veriux.db
 imagenes/
 *.db
+# Empaquetado local de la extensión (clave privada y paquete, nunca en Git)
+extension-chrome.crx
+extension-chrome.pem
