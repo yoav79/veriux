@@ -185,6 +185,7 @@
         '<div class="rs-acciones">'+
         '<button type="button" class="rs-ampliar">Ampliar</button>'+
         '<button type="button" class="rs-seleccionar">Seleccionar</button>'+
+        '<button type="button" class="rs-guardar">Guardar en biblioteca</button>'+
         '</div>'
       d.querySelector('.rs-fuente').textContent=r.fuente
       d.querySelector('.rs-res').textContent=r.ancho&&r.alto?(r.ancho+' × '+r.alto+' px'):'Resolución no disponible'
@@ -196,6 +197,31 @@
       miniatura.onerror=()=>{miniatura.replaceWith(Object.assign(document.createElement('span'),{className:'rs-sin',textContent:'Vista no disponible'}))}
       d.querySelector('.rs-ampliar').onclick=()=>window.open(r.url_imagen,'_blank','noopener')
       d.querySelector('.rs-seleccionar').onclick=()=>seleccionarResultado(g,r)
+      d.querySelector('.rs-guardar').onclick=async()=>{
+        try{
+          const respuesta=await fetch('/api/imagen?url='+encodeURIComponent(r.url_imagen))
+          if(!respuesta.ok)throw new Error('No se pudo descargar la fotografía')
+          const blob=await respuesta.blob()
+          const info=await fetch('/api/validar',{method:'POST',body:blob})
+          const v=await info.json()
+          if(!info.ok||!v.ok)throw new Error(v.error||'La imagen no es válida')
+          const guardado=await fetch('/api/biblioteca/guardar',{
+            method:'POST',body:blob,
+            headers:{
+              'x-veriux-clave':g.clave,
+              'x-veriux-descripcion':g.descripcion||'',
+              'x-veriux-nombre':r.titulo||'fotografia',
+              'x-veriux-procedencia':'wikimedia',
+              'x-veriux-url':r.url_original||r.url_imagen||'',
+              'x-veriux-licencia':r.licencia||''}})
+          const cuerpo=await guardado.json()
+          if(!guardado.ok)throw new Error(cuerpo.error||'Error '+guardado.status)
+          g.nota.textContent='Guardada en la biblioteca ('+g.clave+'). Apruébala desde la sección Biblioteca de fotografías.'
+          window.biblioteca&&window.biblioteca.indicadores&&window.biblioteca.indicadores()
+        }catch(err){
+          g.nota.textContent='No se pudo guardar en la biblioteca: '+err.message
+        }
+      }
       rejilla.appendChild(d)
     })
     g.caja.appendChild(rejilla)

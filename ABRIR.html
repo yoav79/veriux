@@ -119,6 +119,36 @@ canvas.vista{width:min(320px,80vw);border-radius:16px;box-shadow:0 12px 40px #34
     <div id="bs_global" hidden><div class="barra"><i id="bs_barra"></i></div><span id="bs_texto"></span></div>
     <div id="bs_grupos"></div>
   </section>
+  <section class="campo" id="panel_biblioteca">
+    <h2>Biblioteca de fotografías</h2>
+    <p class="nota" id="bib_nota">Fotografías guardadas en este equipo. Funciona sin internet una vez guardadas.</p>
+    <p class="nota" id="bib_estado" role="status"></p>
+    <div class="indicadores" id="bib_indicadores">
+      <div class="indicador"><span>Productos del catálogo cargado</span><b id="bib_total">—</b></div>
+      <div class="indicador"><span>Con fotografía aprobada</span><b id="bib_aprob">—</b></div>
+      <div class="indicador"><span>Sin fotografía aprobada</span><b id="bib_sin">—</b></div>
+      <div class="indicador"><span>Cobertura</span><b id="bib_cobertura">—</b></div>
+    </div>
+    <form id="bib_form" autocomplete="off" class="bib-busqueda">
+      <label>Clave<input id="bib_clave" maxlength="120" placeholder="Ej. 001234"></label>
+      <label>Descripción<input id="bib_descripcion" maxlength="200"></label>
+      <label>Filtro
+        <select id="bib_filtro">
+          <option value="todas">Todas</option>
+          <option value="con_foto">Con fotografía</option>
+          <option value="sin_foto">Sin fotografía</option>
+          <option value="pendientes">Pendiente de aprobación</option>
+          <option value="aprobadas">Aprobadas</option>
+        </select>
+      </label>
+      <div class="acciones">
+        <button id="bib_buscar" type="button">Buscar en la biblioteca</button>
+        <button id="bib_guardar_actual" type="button" class="sec">Guardar en biblioteca la foto actual</button>
+      </div>
+    </form>
+    <div id="bib_resultados"></div>
+    <p class="nota" id="bib_pie"></p>
+  </section>
 </main>
 <script src="productos.js"></script>
 <script>
@@ -372,6 +402,9 @@ function cambiarClave(i){
   else{estado.editingId=null;estado.draft=nuevoItem(par[0],par[1])}
   pintarFormulario()
   render()
+  /* U02C: al elegir un producto se recupera su fotografía principal aprobada. */
+  const sel=actual()
+  if(sel&&!sel.photo&&window.biblioteca)window.biblioteca.recuperarPrincipal(sel)
 }
 function seleccionar(it){
   if(estado.draft){estado.draft.tok++;liberarFoto(estado.draft)}
@@ -508,3 +541,4 @@ window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceD
 <script src="buscador.js"></script>
 </body>
 </html>
+<script src="biblioteca.js"></script>

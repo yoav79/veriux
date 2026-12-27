@@ -1,4 +1,4 @@
-# Guía de Vero · U02B buscador de fotografías
+# Guía de Vero · U02B buscador y U02C biblioteca de fotografías
 
 ## Qué resuelve
 
@@ -36,3 +36,27 @@ Si el servicio no está levantado, la página **igual funciona**: te avisa y pue
 - **"Sin resultados"**: prueba con palabras más generales (`tijeras` en vez de `tijeras de oficina`).
 - **Aviso de servicio caído**: el botón `iniciar` de tu sistema lo levanta; después recarga la página.
 - **Carga desde el portapapeles**: funciona con el portapapeles de Windows y con el de Linux (Ctrl+V).
+
+## Biblioteca de fotografías (U02C)
+
+La biblioteca guarda las fotos que ya confirmaste en **tu propio equipo**, para no volver a buscarlas nunca más. Al final de la página está la sección **Biblioteca de fotografías**.
+
+### Cómo guardar una foto
+
+- En el buscador, cada resultado tiene el botón **Guardar en biblioteca**.
+- También puedes armar una publicación con la foto (archivo, arrastrar, portapapeles) y pulsar **Guardar en biblioteca la foto actual**.
+
+### Cómo funciona
+
+1. La foto se guarda con la clave del producto y queda **pendiente de aprobación**.
+2. En la sección Biblioteca búscala por clave o descripción y pulsa **Aprobar** cuando confirmes que es la foto correcta del producto.
+3. Con **Principal** eliges cuál es la foto oficial del producto (una sola por clave).
+4. A partir de ahí, cada vez que elijas ese producto en la bandeja, **la foto principal aprobada se recupera sola**. Si ya habías puesto otra foto a mano, te pregunta antes de reemplazarla.
+5. **Desasociar** quita la foto del producto sin borrarla del equipo; si la misma foto sirve para otro producto, se comparte cuando tú lo confirmes.
+
+### Datos útiles
+
+- Todo vive en tu equipo y funciona **sin internet**.
+- Los contadores de arriba dicen cuántas fotos aprobadas llevas del catálogo que cargaste en la sesión, y su porcentaje de cobertura.
+- Si cambia la descripción de un producto, su asociación se marca **Revisar** para que la vuelvas a confirmar.
+- Las fotos guardadas no se pierden al actualizar la aplicación.

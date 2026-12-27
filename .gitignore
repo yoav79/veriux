@@ -4,3 +4,7 @@ __pycache__/
 *.png.tmp
 .DS_Store
 Thumbs.db
+# Datos operativos de la biblioteca de fotografías (U02C): nunca al repositorio.
+veriux.db
+imagenes/
+*.db

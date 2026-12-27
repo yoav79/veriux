@@ -19,6 +19,7 @@ from PIL import Image
 from . import consulta as consultas
 from .proveedores import registro
 from . import seguridad
+from . import biblioteca
 
 RAIZ = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
@@ -72,6 +73,11 @@ async def productos():
 @app.get("/buscador.js")
 async def buscador_js():
     return FileResponse(RAIZ / "buscador.js", media_type="application/javascript")
+
+
+@app.get("/biblioteca.js")
+async def biblioteca_js():
+    return FileResponse(RAIZ / "biblioteca.js", media_type="application/javascript")
 
 
 @app.get("/buscador.css")
@@ -264,3 +270,120 @@ async def validar(request: Request):
     except seguridad.ContenidoInvalido as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     return {"ok": True, **info.como_dict()}
+
+
+# ------------------------------------------------------- biblioteca (U02C)
+@app.get("/api/biblioteca/estado")
+async def biblioteca_estado():
+    return {"ok": True, "directorio": str(biblioteca.directorio_datos())}
+
+
+@app.get("/api/biblioteca/buscar")
+async def biblioteca_buscar(clave: str = "", descripcion: str = "",
+                            filtro: str = "todas"):
+    try:
+        resultados = biblioteca.buscar(clave, descripcion, filtro)
+    except Exception as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"resultados": resultados}
+
+
+@app.get("/api/biblioteca/principales")
+async def biblioteca_principales(claves: str = ""):
+    """Fotografía principal aprobada por clave, separadas por coma."""
+    lista = [c.strip() for c in claves.split(",") if c.strip()]
+    return {"principales": biblioteca.principales(lista)}
+
+
+@app.get("/api/biblioteca/indicadores")
+async def biblioteca_indicadores(claves: str = ""):
+    lista = [c.strip() for c in claves.split(",") if c.strip()]
+    return biblioteca.indicadores(lista)
+
+
+@app.get("/api/biblioteca/revision")
+async def biblioteca_revision(clave: str = "", descripcion: str = ""):
+    cambio = biblioteca.marcar_revision_si_cambio(clave, descripcion)
+    return {"cambio": cambio}
+
+
+@app.post("/api/biblioteca/guardar")
+async def biblioteca_guardar(request: Request):
+    """Incorpora una fotografía y la asocia a una clave.
+
+    El cuerpo es binario; clave, descripción, nombre y procedencia llegan
+    en cabeceras. Nunca se aceptan rutas del cliente: el nombre interno
+    se genera en el servidor."""
+    datos = await request.body()
+    clave = (request.headers.get("x-veriux-clave") or "").strip()[:120]
+    descripcion = (request.headers.get("x-veriux-descripcion") or "").strip()[:500]
+    nombre = (request.headers.get("x-veriux-nombre") or "fotografia").strip()[:255]
+    procedencia = (request.headers.get("x-veriux-procedencia") or "archivo").strip()[:40]
+    url_origen = (request.headers.get("x-veriux-url") or None)
+    licencia = (request.headers.get("x-veriux-licencia") or None)
+    if not clave:
+        return JSONResponse({"error": "Falta la clave del producto."}, status_code=400)
+    try:
+        registro_foto = biblioteca.incorporar(
+            datos, clave, descripcion, nombre, procedencia,
+            url_origen, licencia, aprobada=False)
+    except seguridad.ContenidoInvalido as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"ok": True, "foto": registro_foto}
+
+
+@app.post("/api/biblioteca/aprobar")
+async def biblioteca_aprobar(request: Request):
+    cuerpo = await request.json()
+    try:
+        f = biblioteca.aprobar(str(cuerpo["foto_id"]), str(cuerpo["clave"]))
+    except (KeyError, ValueError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"ok": True, "foto": f}
+
+
+@app.post("/api/biblioteca/principal")
+async def biblioteca_principal(request: Request):
+    cuerpo = await request.json()
+    try:
+        f = biblioteca.principal(str(cuerpo["foto_id"]), str(cuerpo["clave"]))
+    except (KeyError, ValueError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"ok": True, "foto": f}
+
+
+@app.post("/api/biblioteca/desasociar")
+async def biblioteca_desasociar(request: Request):
+    cuerpo = await request.json()
+    try:
+        biblioteca.desasociar(str(cuerpo["foto_id"]), str(cuerpo["clave"]))
+    except (KeyError, ValueError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return {"ok": True}
+
+
+@app.get("/api/biblioteca/imagen/{foto_id}/{tipo}")
+async def biblioteca_imagen(foto_id: str, tipo: str):
+    """Sirve original (proc), procesada o miniatura desde el disco local.
+    Nunca hace solicitudes externas."""
+    if tipo not in ("mini", "proc", "orig"):
+        return JSONResponse({"error": "Tipo inválido."}, status_code=400)
+    try:
+        fila = biblioteca.conectar().execute(
+            "SELECT archivo_mini,archivo_proc,archivo FROM fotos WHERE id=?",
+            (foto_id,)).fetchone()
+    except Exception:
+        return JSONResponse({"error": "La fotografía no existe."}, status_code=404)
+    if not fila:
+        return JSONResponse({"error": "La fotografía no existe."}, status_code=404)
+    archivo = {"mini": fila["archivo_mini"], "proc": fila["archivo_proc"],
+               "orig": fila["archivo"]}[tipo]
+    try:
+        ruta = biblioteca.ruta_relativa(archivo, tipo if tipo != "orig" else "orig")
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    ext = ruta.suffix.lstrip(".").lower()
+    mime = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+            "webp": "image/webp"}.get(ext, "application/octet-stream")
+    return FileResponse(ruta, media_type=mime,
+                        headers={"Cache-Control": "private, max-age=3600"})

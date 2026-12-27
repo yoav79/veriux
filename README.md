@@ -13,6 +13,7 @@ Sin el servicio, `ABRIR.html` también funciona (doble clic): la bandeja, la con
 
 - **Bandeja de 10 publicaciones** con estados LISTA / INCOMPLETA / BORRADOR, sin claves duplicadas.
 - **Buscador de fotografías** (U02B): busca en archivos libres con licencia, trae alternativas de búsqueda manual y permite cargar desde el portapapeles.
+- **Biblioteca de fotografías** (U02C): guarda en el equipo (SQLite + archivos en `~/.local/share/veriux/`, en Windows `%LOCALAPPDATA%/Veriux/`) las fotos aprobadas con su clave, permite aprobar, elegir la principal y reutilizarlas sin internet. La foto principal aprobada se recupera sola al elegir el producto en la bandeja.
 - **Exportación PNG 1080 × 1920** con logo, nombre y precio.
 - **Servicio local** en `servidor/` (FastAPI): búsqueda de imágenes con validación de destino, tamaño y firma; imágenes servidas desde el mismo origen para no manchar el lienzo.
 
@@ -26,9 +27,12 @@ Sin el servicio, `ABRIR.html` también funciona (doble clic): la bandeja, la con
 ./instalar.sh                       # dependencias del servicio
 pip install playwright && playwright install chromium
 python QA.py
+python QA_U02C.py
 ```
 
 `QA.py` corre 44 comprobaciones en 5 secciones: regresión U01/U02 en modo archivo, la misma regresión servida por el servicio, U02B (búsqueda, selección, reemplazo, reinicio de aprobación, lote de 10, cancelación, sin resultados, portapapeles, exportación, consola limpia), guiones de instalación/arranque y medición de eficacia con productos reales del catálogo. Usa datos ficticios y el logo como imagen de prueba.
+
+`QA_U02C.py` cubre los 15 puntos de la biblioteca (guardar, persistencia tras reinicio, recuperación sin internet, duplicados, múltiples fotos por producto, principal, desasociar, asociaciones compartidas, claves con espacios y ceros, cambio de descripción, publicación con foto guardada y datos fuera de Git) en un directorio temporal aislado.
 
 ## Repositorio
 
