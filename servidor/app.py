@@ -731,6 +731,22 @@ async def ext_lote_omitir(lote_id: str, request: Request):
         return _error_lote(exc)
 
 
+@app.post("/api/ext/lote/{lote_id}/consulta")
+async def ext_lote_consulta(lote_id: str, request: Request):
+    """Cambia la consulta de búsqueda de un producto del lote (repetir
+    búsqueda desde la extensión). La cambia el servidor: la extensión no
+    guarda estado del lote."""
+    if not ext.validar(_token_petición(request)):
+        return _no_autorizado()
+    cuerpo = await _cuerpo(request)
+    try:
+        return lote.modificar_consulta(
+            lote_id, str(cuerpo.get("clave") or ""),
+            str(cuerpo.get("consulta") or ""))
+    except lote.ErrorLote as exc:
+        return _error_lote(exc)
+
+
 @app.post("/api/ext/lote/{lote_id}/captura")
 async def ext_lote_captura(lote_id: str, request: Request):
     """Registra la fotografía capturada de un producto del lote.

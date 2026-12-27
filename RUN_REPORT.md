@@ -192,3 +192,37 @@ Veriux (la página) muestra la **sesión de búsqueda persistente** que el servi
 - La integración con la extensión de Chrome (transferir el lote a la extensión, capturarla y devolverla) es la unidad siguiente: hoy la captura llega por los endpoints `/api/ext/lote/*` y la interfaz solo la refleja.
 - El botón **Buscar fotografías pendientes** ya no abre Google Imágenes: esa forma de buscar sigue disponible con **Buscar en todas** del buscador por lote.
 - La búsqueda por lote del buscador (U02B) y la sesión persistente son dos caminos distintos; unificarlos es decisión de arquitectura, no de esta unidad.
+
+## U02C.1-R01B.2B · Extensión conectada a la sesión persistente (Linux)
+
+### Qué resuelve
+La extensión de Chrome deja de ser dueña de su propio estado: **es cliente del lote que ya vive en SQLite**. Al abrirla recupera el lote vigente, abre Google Imágenes del producto que toca, guarda la fotografía elegida con clic derecho (confirmación humana) y **avanza sola** al siguiente producto; Veriux refleja el progreso y las fotos recibidas.
+
+### Implementado
+1. `extension-chrome/popup.js`: el popup consulta `/api/ext/lote/vigente` y pinta el lote (progreso, producto actual, contadores); botones **Abrir Google Imágenes** (o **Comenzar búsqueda** si el lote está `READY`), **Confirmar fotografía**, **Guardar fotografía**, **Repetir búsqueda**, **Omitir producto**, **Pausar/Continuar/Cancelar**. Tras guardar, pide el siguiente producto y abre su búsqueda.
+2. `extension-chrome/background.js`: reducido al menú contextual (guarda la imagen seleccionada con un `opId` para que la captura sea idempotente). **Sin copia del estado del lote**: no quedan índice, contadores ni lista de productos en el navegador.
+3. `servidor/app.py`: una ruta nueva, `POST /api/ext/lote/{id}/consulta` (token), para que «Repetir búsqueda» cambie la consulta **en el servidor** y no en la extensión.
+4. Captura individual conservada: sin lote vigente, el popup deja escribir la clave de destino (con sugerencias del lote) y guarda en la biblioteca (`/api/ext/guardar`).
+
+### Contratos y reglas que se mantienen
+- Autenticación: todo `/api/ext/*` exige `x-veriux-token`; sin él → 403. Las rutas `/api/lote/*` siguen siendo solo de la interfaz local.
+- Seguridad: sin permisos nuevos en el manifiesto; los bytes siguen validándose en el servicio (destino, tamaño, firma real).
+- Aprobación humana: `CAPTURED` no es fotografía aprobada; entra en la biblioteca **pendiente** de aprobación de Vero.
+- Idempotencia: repetir la misma captura no duplica nada; con contenido incompatible → 409.
+- Recuperación: el popup lee el estado del servidor al abrirse (el service worker puede morir); la pestaña de búsqueda se reutiliza o se vuelve a abrir.
+
+### Archivos
+- Nuevos: `QA_EXT_LOTE.py` (24 comprobaciones por API), `QA_EXT_LOTE_UI.py` (10 comprobaciones en navegador real).
+- Modificados: `extension-chrome/popup.js`, `extension-chrome/popup.html`, `extension-chrome/background.js`, `servidor/app.py`, `ROADMAP.md`, `RUN_REPORT.md`.
+
+### QA (Linux; **Windows sin probar**, no se marca PASS)
+- `QA_EXT_LOTE.py`: **24/24 PASS** — token, recuperación del lote vigente, separación de familias de rutas, siguiente producto (sin doble avance), captura idempotente, foto de otra clave rechazada, cambio de consulta, omisión, cierre del lote y ausencia de estado duplicado en la extensión.
+- `QA_EXT_LOTE_UI.py`: **10/10 PASS** — popup real + servicio real (Chromium): recupera el lote, muestra la foto elegida, exige confirmación humana, abre Google Imágenes del producto actual, marca `CAPTURED`, deja la foto pendiente de aprobación, **avanza solo** al siguiente producto, Veriux muestra el progreso y la foto recibida, captura individual y consola sin errores.
+- Regresión relacionada: `QA_EXT_U02C1.py` 18/18 PASS, `QA_LOTE.py` 32/32 PASS.
+- `node --check` de los JS de la extensión: OK. `py_compile` de los Python tocados: OK. `git diff --check`: sin errores de espacio en blanco.
+- `QA_U02C1.py` / `QA.py` **no se pudieron completar**: la regresión de U02B/U02C depende de la red externa (Wikimedia/Google) y se queda colgada; se comprobó que en el commit base `3da44be` pasa lo mismo (bloqueo del entorno, no de esta unidad).
+
+### Pendientes y riesgos
+- **Windows sin probar: pendiente.** No se marca PASS en Windows.
+- Prueba externa/manual: Chrome con la extensión cargada, menú contextual nativo, clic derecho en Google Imágenes real (Google bloquea la automatización) y confirmación en el popup.
+- El botón **Anterior** del popup se retiró: no existe contrato de servidor para retroceder y mantenerlo exigiría duplicar el estado del lote en la extensión.

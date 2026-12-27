@@ -1,7 +1,11 @@
 /* Popup de la extensión Veriux. Español de México. Sin telemetría.
+   El lote vive en el servicio local (FastAPI + SQLite): este popup es un
+   CLIENTE de /api/ext/lote/* y no guarda copia del estado del lote. En el
+   navegador solo quedan el token de vinculación, el puerto, la imagen
+   seleccionada y la pestaña de búsqueda.
    Toda operación requiere el token de vinculación guardado en
    chrome.storage.local; los bytes de la imagen los descarga y valida el
-   servicio local Veriux (/api/imagen → /api/ext/guardar). */
+   servicio local Veriux (/api/imagen → /api/ext/lote/.../captura). */
 'use strict';
 
 /* Puerto del servicio: guardado en localStorage del popup (persistente por
@@ -18,10 +22,12 @@ el('btn_puerto').onclick = () => {
 };
 
 let token = '';
-let sesion = null;
-let seleccion = null;
+let lote = null;          // estado del servidor (única fuente de verdad)
+let seleccion = null;     // imagen elegida con clic derecho
+let confirmado = false;   // confirmación humana de esta fotografía
 
-/* ------------------------------------------------------ conexión */async function api(ruta, opciones = {}) {
+/* ------------------------------------------------------ conexión */
+async function api(ruta, opciones = {}) {
   opciones.headers = Object.assign({'x-veriux-token': token},
     opciones.headers || {});
   const r = await fetch(BASE + ruta, opciones);
@@ -71,87 +77,177 @@ el('btn_desvincular').onclick = async () => {
   el('cx_texto').textContent = 'Extensión desvinculada. Copia el código nuevo desde Veriux.';
 };
 
-/* ---------------------------------------------- sesión / lote */
-async function pedir(mensaje) {
-  return new Promise(res => chrome.runtime.sendMessage(mensaje, res));
+/* ------------------------------------------------------------ lote */
+const ESTADOS_VIVOS = ['READY', 'ACTIVE', 'PAUSED'];
+
+function enLote() {
+  return !!(lote && ESTADOS_VIVOS.indexOf(lote.estado) >= 0);
+}
+function productoActual() {
+  const r = (lote && lote.resumen) || {};
+  return r.producto_actual || null;
+}
+function nota(txt) {
+  const e = el('lote_resumen');
+  if (e) e.textContent = txt || '';
 }
 
+/* Recupera el lote vigente del servidor (SQLite es la autoridad). */
+async function recuperarLote() {
+  const r = await api('/api/ext/lote/vigente');
+  if (!r.ok) { lote = null; return; }
+  lote = r.cuerpo.lote || null;
+}
+
+/* Abre Google Imágenes para una consulta en la pestaña de búsqueda. */
+async function abrirBusqueda(consulta) {
+  const url = 'https://www.google.com/search?tbm=isch&q=' +
+    encodeURIComponent(consulta || '') + '&udm=2';
+  const s = await chrome.storage.session.get('tab');
+  if (s.tab != null) {
+    try {
+      await chrome.tabs.update(s.tab, {url: url, active: true});
+      return;
+    } catch (_) { /* la pestaña ya no existe: se abre otra */ }
+  }
+  const tab = await chrome.tabs.create({url: url, active: true});
+  await chrome.storage.session.set({tab: tab.id});
+}
+
+/* Siguiente producto del lote: el servidor marca SEARCHING y devuelve el
+   que toca; si ya había uno en búsqueda devuelve el mismo (un doble clic
+   no avanza dos posiciones). */
+async function siguienteProducto(abrir) {
+  if (!lote) return;
+  if (lote.estado === 'READY') {
+    const r = await api('/api/ext/lote/' + lote.lote_id + '/iniciar',
+      {method: 'POST'});
+    if (!r.ok) { nota(r.cuerpo.error || 'No se pudo iniciar la búsqueda.'); return; }
+    lote = r.cuerpo;
+  }
+  const r = await api('/api/ext/lote/' + lote.lote_id + '/siguiente',
+    {method: 'POST'});
+  if (!r.ok) { nota(r.cuerpo.error || 'No se pudo continuar la búsqueda.'); return; }
+  const p = r.cuerpo.producto;
+  await recuperarLote();
+  if (!p) {
+    nota('La búsqueda terminó. Regresa a Veriux para aprobar las fotografías.');
+    return;
+  }
+  nota('Producto en búsqueda: ' + p.clave + ' · ' + (p.descripcion || ''));
+  if (abrir !== false) await abrirBusqueda(p.consulta || p.clave);
+  pintarSesion();
+}
+
+/* ------------------------------------------------------------ pintado */
 function pintarSesion() {
-  const terminada = sesion ? (sesion.terminado || sesion.sesion_cerrada_guardada) : false;
-  el('sesion').hidden = !sesion && !terminada;
-  if (!sesion) {
-    const c = null;
-    el('lote_resumen').textContent = '';
-    return;
-  }
-  const total = sesion.productos.length;
-  const hechos = sesion.servido + sesion.reusado + sesion.omitado;
-  el('lote_progreso').textContent =
-    'Progreso: ' + hechos + ' de ' + total +
-    (sesion.pausado ? ' · En pausa' : '');
-  if (sesion.terminado) {
-    el('lote_resumen').textContent = 'Búsqueda terminada. Procesados: ' + total +
-      ' · Fotografías incorporadas: ' + sesion.servido +
-      ' · Reutilizadas: ' + sesion.reusado +
-      ' · Omitidas: ' + sesion.omitado +
-      ' · Pendientes: ' + sesion.pendientes +
-      ' · Errores: ' + sesion.errores +
-      '. Regresa a Veriux para aprobarlas.';
-    ocultarBotones();
-    return;
-  }
-  const p = sesion.productos[sesion.indice];
+  const seccion = el('sesion');
+  if (!lote) { seccion.hidden = true; el('individual').hidden = !seleccion; return; }
+  seccion.hidden = false;
+  const r = lote.resumen || {};
+  const p = productoActual();
+  const cerrados = r.cerrados || 0;
+  const total = r.total || 0;
+  el('lote_progreso').textContent = 'Progreso: ' + cerrados + ' de ' + total +
+    ' · Capturadas: ' + (r.capturados || 0) +
+    ' · Omitidas: ' + (r.omitidos || 0) +
+    (lote.estado === 'PAUSED' ? ' · En pausa' : '');
   el('lote_actual').textContent = p ?
-    ('Producto actual: ' + p.clave + ' · ' + p.descripcion) : '';
-  el('btn_confirmar').hidden = !(seleccion && seleccion.en_lote === true) ||
-    (sesion && sesion.confirmada);
-  el('btn_confirmar').disabled = !seleccion ||
-    !(seleccion.destino && seleccion.destino.clave === sesion.clave);
-  el('btn_repetir').hidden = false;
-  el('btn_omitir').hidden = false;
-  el('btn_anterior').hidden = sesion.indice === 0;
-  el('btn_pausar').hidden = sesion.pausado;
-  el('btn_continuar').hidden = !sesion.pausado;
-  el('btn_cancelar').hidden = false;
-}
-
-function ocultarBotones() {
-  ['btn_confirmar','btn_repetir','btn_omitir','btn_anterior','btn_pausar',
-   'btn_continuar','btn_cancelar'].forEach(id => el(id).hidden = true);
-}
-
-/* Confirmar la fotografía para el producto actual de la sesión. */
-el('btn_confirmar').onclick = async () => {
-  if (!sesion || !sesion.activo) return;
-  sesion.confirmada = true;
-  await chrome.storage.session.set({sesion});
-  pintarSesion();
-  if (seleccion) {
-    seleccion.destino = {clave: sesion.clave,
-      descripcion: sesion.descripcion, consulta: sesion.consulta};
-    seleccion.en_lote = true;
-    await chrome.storage.session.set({seleccion});
+    ('Producto actual: ' + p.clave + ' · ' + (p.descripcion || '')) :
+    'No queda ningún producto por buscar.';
+  const terminado = !enLote();
+  const activo = lote.estado === 'ACTIVE';
+  el('btn_buscar').hidden = terminado;
+  el('btn_buscar').textContent = lote.estado === 'READY' ?
+    'Comenzar búsqueda' : 'Abrir Google Imágenes';
+  el('btn_confirmar').hidden = !activo || !seleccion;
+  el('btn_confirmar').disabled = !seleccion || confirmado;
+  el('btn_capturar').hidden = !activo || !seleccion;
+  el('btn_capturar').disabled = !seleccion || !confirmado;
+  el('btn_repetir').hidden = terminado || !p;
+  el('btn_omitir').hidden = !activo || !p;
+  el('btn_pausar').hidden = lote.estado !== 'ACTIVE';
+  el('btn_continuar').hidden = lote.estado !== 'PAUSED';
+  el('btn_cancelar').hidden = !enLote();
+  if (terminado) {
+    nota(lote.estado === 'CANCELLED' ? 'La búsqueda fue cancelada.' :
+      'La búsqueda terminó. Regresa a Veriux para aprobar las fotografías.');
   }
-  el('sel_info').textContent = 'Fotografía confirmada para ' + sesion.clave +
-    '. Ahora «Guardar en biblioteca».';
-};
+  /* la captura individual (fuera del lote) solo aparece sin búsqueda viva */
+  el('individual').hidden = enLote() || !seleccion;
+}
 
-el('btn_pausar').onclick = async () => { sesion = (await pedir({tipo:'lote-pausar'})).sesion; pintarSesion(); };
-el('btn_continuar').onclick = async () => { sesion = (await pedir({tipo:'lote-continuar'})).sesion; pintarSesion(); };
-el('btn_cancelar').onclick = async () => { await pedir({tipo:'lote-cancelar'}); sesion = null; pintarSesion(); };
-el('btn_omitir').onclick = async () => { sesion = (await pedir({tipo:'lote-omitir'})).sesion; seleccion = null; pintarSesion(); };
-el('btn_anterior').onclick = async () => { sesion = (await pedir({tipo:'lote-anterior'})).sesion; pintarSesion(); };
-el('btn_repetir').onclick = async () => {
-  const c = prompt('Consulta para ' + sesion.clave + ':', sesion.consulta || '');
-  if (c != null && c.trim()) sesion = (await pedir({tipo:'lote-buscar-de-nuevo', consulta: c.trim()})).sesion;
-  pintarSesion();
-};
+async function pintarSeleccion() {
+  const s = await chrome.storage.session.get('seleccion');
+  seleccion = s.seleccion || null;
+  if (!seleccion) {
+    el('sin_seleccion').hidden = false;
+    el('seleccion_vista').hidden = true;
+    confirmado = false;
+    return;
+  }
+  el('sin_seleccion').hidden = true;
+  const vista = enLote() ? el('sel_img') : el('ind_img');
+  const info = enLote() ? el('sel_info') : el('ind_info');
+  el('seleccion_vista').hidden = !enLote();
+  try {
+    let blob;
+    if (seleccion.srcUrl.startsWith('data:') ||
+        seleccion.srcUrl.startsWith('blob:')) {
+      /* data: y blob: son locales del navegador: NO pasan por la red ni por
+         Veriux. Se leen directamente (fetch los soporta en el popup). */
+      const respuesta = await fetch(seleccion.srcUrl);
+      if (!respuesta.ok) throw new Error('origen no accesible');
+      blob = await respuesta.blob();
+      vista.src = seleccion.srcUrl;
+    } else {
+      /* los bytes bajan por Veriux: valida destino, tamaño y firma real */
+      const completa = await fetch(BASE + '/api/imagen?url=' +
+        encodeURIComponent(seleccion.srcUrl));
+      if (!completa.ok) {
+        throw new Error((await completa.json().catch(() => ({}))).error || 'error');
+      }
+      blob = await completa.blob();
+      vista.src = URL.createObjectURL(blob);
+    }
+    const dim = await medir(blob);
+    seleccion.blob = blob;
+    const baja = Math.max(dim.w, dim.h) < 640;
+    info.textContent = 'Resolución real: ' + dim.w + '×' + dim.h + ' px · ' +
+      (blob.size / 1024).toFixed(0) + ' KB' +
+      (baja ? ' · ⚠ Esta fotografía tiene baja resolución' : '') +
+      ' · Origen: ' + (seleccion.pageUrl || 'desconocido').slice(0, 80);
+    if (!enLote()) el('individual').hidden = false;
+  } catch (e) {
+    info.textContent = 'No se pudo obtener la imagen (' + e.message + '). ' +
+      'Alternativas: copiar y pegar en Veriux, subir la fotografía desde el disco o abrir la página original.';
+    el('btn_guardar').disabled = true;
+    el('btn_capturar').disabled = true;
+    return;
+  }
+  if (!enLote()) {
+    const productos = await productosVeriux();
+    const lista = el('ind_claves');
+    lista.innerHTML = '';
+    for (const pr of productos) {
+      const o = document.createElement('option');
+      o.value = pr.clave;
+      lista.appendChild(o);
+    }
+    if (!el('ind_producto').value && productos.length) {
+      el('ind_producto').value = productos[0].clave;
+    }
+    el('btn_guardar').disabled = false;
+  }
+}
 
-/* ------------------------------------- captura individual / lote */
-async function descargarImagen(srcUrl) {
-  /* Los bytes bajan por Veriux: valida destino, tamaño y firma real.
-     (El flujo real de descarga vive en pintarSeleccion.) */
-  return null;
+/* Productos disponibles como destino de una captura individual: los del
+   lote vigente (el servidor los conserva aunque la extensión no los
+   tenga guardados). */
+async function productosVeriux() {
+  if (!lote) return [];
+  return (lote.productos || []).map(p => ({
+    clave: p.clave, descripcion: p.descripcion || ''}));
 }
 
 async function medir(blob) {
@@ -164,97 +260,99 @@ async function medir(blob) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-async function pintarSeleccion() {
-  const s = await chrome.storage.session.get('seleccion');
-  seleccion = s.seleccion || null;
-  if (!seleccion) { el('sin_seleccion').hidden = sesion ? true : false; return; }
-  el('sin_seleccion').hidden = true;
-  const vista = sesion && sesion.activo ? el('sel_img') : el('ind_img');
-  const info = sesion && sesion.activo ? el('sel_info') : el('ind_info');
-  try {
-    let blob;
-    if (seleccion.srcUrl.startsWith('data:') ||
-        seleccion.srcUrl.startsWith('blob:')) {
-      /* data: y blob: son locales del navegador: NO pasan por la red ni por
-         Veriux. Se leen directamente (fetch los soporta en el popup). */
-      const respuesta = await fetch(seleccion.srcUrl);
-      if (!respuesta.ok) throw new Error('origen no accesible');
-      blob = await respuesta.blob();
-      vista.src = seleccion.srcUrl;
-    } else {
-      const respuesta = await fetch(BASE + '/api/imagen?url=' +
-        encodeURIComponent(seleccion.srcUrl) + '&max=320');
-      if (!respuesta.ok) throw new Error((await respuesta.json()).error || 'error');
-      blob = null; // se descarga completa abajo por Veriux (validación)
-      vista.src = URL.createObjectURL(await respuesta.clone().blob());
-      const completa = await fetch(BASE + '/api/imagen?url=' +
-        encodeURIComponent(seleccion.srcUrl));
-      blob = await completa.blob();
-    }
-    if (sesion && sesion.activo) {
-      // En lote la vista de sesión muestra el producto actual y la vista
-      // individual queda accesible para revisar y Guardar en biblioteca.
-      el('individual').hidden = false;
-      el('seleccion_vista').hidden = false;
-    } else {
-      el('seleccion_vista').hidden = true;
-      el('individual').hidden = false;
-    }
-    const dim = await medir(blob);
-    seleccion.blob = blob;
-    const baja = Math.max(dim.w, dim.h) < 640;
-    info.textContent = 'Resolución real: ' + dim.w + '×' + dim.h + ' px · ' +
-      (blob.size/1024).toFixed(0) + ' KB' +
-      (baja ? ' · ⚠ Esta fotografía tiene baja resolución' : '') +
-      ' · Origen: ' + (seleccion.pageUrl || 'desconocido').slice(0, 80);
-    if (sesion && sesion.activo && !sesion.confirmada) {
-      info.textContent += ' · Producto pendiente de confirmación';
-    }
-    pintarSesion();
-  } catch (e) {
-    info.textContent = 'No se pudo obtener la imagen (' + e.message + '). ' +
-      'Alternativas: copiar y pegar en Veriux, subir la fotografía desde el disco o abrir la página original.';
-    el('individual').hidden = false;
-    el('btn_guardar').disabled = true;
+/* ---------------------------------------------------------- acciones */
+el('btn_buscar').onclick = () => siguienteProducto(true);
+el('btn_pausar').onclick = async () => {
+  const r = await api('/api/ext/lote/' + lote.lote_id + '/pausar', {method: 'POST'});
+  if (r.ok) lote = r.cuerpo;
+  await refrescar();
+};
+el('btn_continuar').onclick = async () => {
+  const r = await api('/api/ext/lote/' + lote.lote_id + '/continuar', {method: 'POST'});
+  if (r.ok) lote = r.cuerpo;
+  await refrescar();
+};
+el('btn_cancelar').onclick = async () => {
+  await api('/api/ext/lote/' + lote.lote_id + '/cancelar', {method: 'POST'});
+  await chrome.storage.session.remove('seleccion');
+  await refrescar();
+};
+el('btn_omitir').onclick = async () => {
+  const p = productoActual();
+  if (!p) return;
+  const r = await api('/api/ext/lote/' + lote.lote_id + '/omitir', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({clave: p.clave}),
+  });
+  if (r.ok) lote = r.cuerpo;
+  await refrescar();
+  await siguienteProducto(true);
+};
+el('btn_repetir').onclick = async () => {
+  const p = productoActual();
+  if (!p) return;
+  const c = prompt('Consulta para ' + p.clave + ':', p.consulta || '');
+  if (c == null || !c.trim()) return;
+  const r = await api('/api/ext/lote/' + lote.lote_id + '/consulta', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({clave: p.clave, consulta: c.trim()}),
+  });
+  if (!r.ok) { nota(r.cuerpo.error || 'No se pudo cambiar la consulta.'); return; }
+  await refrescar();
+  await siguienteProducto(true);
+};
+
+/* Confirmación humana de la fotografía elegida (no se guarda sola). */
+el('btn_confirmar').onclick = () => {
+  confirmado = true;
+  pintarSesion();
+  const info = enLote() ? el('sel_info') : el('ind_info');
+  info.textContent += ' · Confirmada; ya puedes guardarla.';
+};
+
+/* Guardar la fotografía en el lote: el servidor la guarda en la biblioteca
+   PENDIENTE de aprobación y marca el producto CAPTURED. */
+el('btn_capturar').onclick = async () => {
+  const p = productoActual();
+  if (!lote || !p || !seleccion || !seleccion.blob) return;
+  el('btn_capturar').disabled = true;
+  const r = await api('/api/ext/lote/' + lote.lote_id + '/captura', {
+    method: 'POST',
+    body: seleccion.blob,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'x-veriux-clave': p.clave,
+      'x-veriux-operacion': seleccion.opId || '',
+      'x-veriux-nombre': 'captura-extension',
+      'x-veriux-descripcion': p.descripcion || p.clave,
+      'x-veriux-url': seleccion.pageUrl || '',
+    },
+  });
+  if (!r.ok) {
+    (enLote() ? el('sel_info') : el('ind_info')).textContent = 'No se pudo guardar: ' +
+      (r.cuerpo.error || 'error del servicio.');
+    el('btn_capturar').disabled = false;
     return;
   }
-  // producto de destino para el modo individual
-  if (!(sesion && sesion.activo)) {
-    const productos = await productosVeriux();
-    const sel = el('ind_producto');
-    sel.innerHTML = '';
-    for (const p of productos) {
-      const o = document.createElement('option');
-      o.value = p.clave;
-      o.textContent = p.clave + ' · ' + p.descripcion.slice(0, 40);
-      sel.appendChild(o);
-    }
-    if (seleccion.destino) sel.value = seleccion.destino.clave;
-    el('btn_guardar').disabled = productos.length === 0;
-  }
-}
+  await chrome.storage.session.remove('seleccion');
+  seleccion = null;
+  confirmado = false;
+  await refrescar();
+  /* avanza solo al siguiente producto */
+  await siguienteProducto(true);
+};
 
-async function productosVeriux() {
-  /* Productos disponibles en la bandeja de Veriux (la sesión de lote los
-     deposita en storage.session; en modo individual se usa el último lote
-     registrado o la selección con destino explícito). */
-  const s = await chrome.storage.session.get(['bandeja', 'sesion']);
-  if (s.bandeja && s.bandeja.length) return s.bandeja;
-  if (s.sesion && s.sesion.productos) return s.sesion.productos;
-  return [];
-}
-
-async function guardar() {
+/* Captura individual (fuera del lote): guarda en la biblioteca. */
+async function guardarIndividual() {
   if (!seleccion || !seleccion.blob) return;
-  const clave = (sesion && sesion.activo && sesion.confirmada) ? sesion.clave :
-    (sesion && sesion.activo) ? '' : el('ind_producto').value;
+  const clave = String(el('ind_producto').value || '').trim();
   if (!clave) {
-    el('ind_estado').textContent =
-      'Confirma la fotografía para el producto actual antes de guardar.';
+    el('ind_estado').textContent = 'Elige el producto de destino.';
     return;
   }
   el('btn_guardar').disabled = true;
-  el('sel_info').textContent = 'Guardando en la biblioteca…';
   el('ind_estado').textContent = 'Guardando en la biblioteca…';
   const r = await api('/api/ext/guardar', {
     method: 'POST',
@@ -262,11 +360,9 @@ async function guardar() {
     headers: {
       'Content-Type': 'application/octet-stream',
       'x-veriux-clave': clave,
-      'x-veriux-descripcion': (seleccion.destino && seleccion.destino.descripcion) ||
-        (sesion && sesion.descripcion) || clave,
+      'x-veriux-descripcion': clave,
       'x-veriux-nombre': 'captura-extension',
       'x-veriux-url': seleccion.pageUrl || '',
-      'x-veriux-sesion': seleccion.sesionId || (sesion && sesion.id) || '',
       'x-veriux-operacion': seleccion.opId || '',
     },
   });
@@ -274,21 +370,19 @@ async function guardar() {
     ? 'Fotografía guardada. Queda pendiente de tu aprobación en Veriux.'
     : 'Error: ' + (r.cuerpo.error || 'no se guardó.');
   el('ind_estado').textContent = mensaje;
-  el('sel_info').textContent = mensaje;
+  el('ind_info').textContent = mensaje;
   if (!r.ok) { el('btn_guardar').disabled = false; return; }
   await chrome.storage.session.remove('seleccion');
   seleccion = null;
-  if (sesion && sesion.activo) {
-    sesion = (await pedir({tipo: 'lote-guardado'})).sesion;
-    pintarSesion();
-  }
 }
-el('btn_guardar').onclick = guardar;
+el('btn_guardar').onclick = guardarIndividual;
 
 el('btn_otra').onclick = async () => {
-  el('individual').hidden = true;
-  el('ind_estado').textContent = 'Selecciona otra imagen';
   await chrome.storage.session.remove('seleccion');
+  seleccion = null;
+  confirmado = false;
+  el('ind_estado').textContent = 'Selecciona otra imagen';
+  await refrescar();
 };
 el('btn_abrir').onclick = () => {
   if (seleccion && seleccion.pageUrl) chrome.tabs.create({url: seleccion.pageUrl});
@@ -298,10 +392,8 @@ el('btn_abrir').onclick = () => {
 async function refrescar() {
   const conectado = await verificarConexion();
   if (!conectado) { el('sin_seleccion').hidden = false; return; }
-  const r = await pedir({tipo: 'lote-estado'});
-  sesion = r.sesion || null;
+  await recuperarLote();
   await pintarSeleccion();
-  if (!sesion) el('sesion').hidden = true;
   pintarSesion();
 }
 refrescar();

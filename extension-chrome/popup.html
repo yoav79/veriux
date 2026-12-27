@@ -27,7 +27,7 @@
 </section>
 
 <section id="sesion" hidden>
-  <h2>Sesión de búsqueda</h2>
+  <h2>Búsqueda de fotografías</h2>
   <p id="lote_progreso" class="nota"></p>
   <p id="lote_actual" class="nota"></p>
   <div id="seleccion_vista" hidden>
@@ -35,10 +35,11 @@
     <p id="sel_info" class="nota"></p>
   </div>
   <div class="acciones">
+    <button id="btn_buscar">Abrir Google Imágenes</button>
     <button id="btn_confirmar" hidden>Confirmar fotografía</button>
+    <button id="btn_capturar" hidden>Guardar fotografía</button>
     <button id="btn_repetir" hidden class="sec">Repetir búsqueda</button>
     <button id="btn_omitir" hidden class="sec">Omitir producto</button>
-    <button id="btn_anterior" hidden class="sec">Anterior</button>
     <button id="btn_pausar" hidden class="sec">Pausar</button>
     <button id="btn_continuar" hidden class="sec">Continuar</button>
     <button id="btn_cancelar" hidden class="peligro">Cancelar</button>
@@ -51,8 +52,9 @@
   <img id="ind_img" alt="">
   <p id="ind_info" class="nota"></p>
   <label>Producto de destino
-    <select id="ind_producto"></select>
+    <input id="ind_producto" list="ind_claves" autocomplete="off" spellcheck="false">
   </label>
+  <datalist id="ind_claves"></datalist>
   <p id="ind_estado" class="nota"></p>
   <div class="acciones">
     <button id="btn_guardar">Guardar en biblioteca</button>
