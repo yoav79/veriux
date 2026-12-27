@@ -63,3 +63,23 @@ La biblioteca guarda las fotos que ya confirmaste en **tu propio equipo**, para 
 
 ## Extensión de Chrome (U02C.1)
 Para buscar fotos directamente en Google y mandarlas a Veriux con clic derecho: sigue `GUIA_EXTENSION_VERO.md`. Las fotos llegan pendientes y las apruebas en la sección Biblioteca de fotografías.
+
+## Búsqueda de fotos pendientes que no se pierde (U02C.1-R01B.2A)
+
+El botón **Buscar fotografías pendientes** (junto a la bandeja) abre un panel que **guarda la búsqueda en tu equipo**: si cierras Veriux o se apaga el equipo, al volver/abrir la página la búsqueda sigue donde estaba, con el mismo avance.
+
+### Cómo se usa
+
+1. Deja las publicaciones en la bandeja y pulsa **Buscar fotografías pendientes**. Si no hay ninguna búsqueda a medias, se crea una con las publicaciones de la bandeja.
+2. Pulsa **Iniciar búsqueda**. El panel muestra el avance: cuántas fotos se recibieron, cuántas se recuperaron de la biblioteca y cuál va ahora.
+3. Mientras la búsqueda corre, el panel se actualiza solo (no hay que recargar).
+4. Puedes **pausar**, **continuar**, **omitir** una publicación concreta o **cancelar** toda la búsqueda (pide confirmación).
+5. Cada publicación trae su **consulta de búsqueda**: cámbiala y pulsa **Guardar consulta** antes de que le toque.
+6. Las fotos que llegan quedan **pendientes de aprobación**: revísalas con **Revisar fotos pendientes de aprobación**.
+
+### Datos útiles
+
+- **Solo se guarda el avance de la búsqueda** (qué va, qué se recibió, qué se omitió). Los textos, precios y datos de venta de tus publicaciones **no** se guardan en la búsqueda.
+- Si cambiaste la bandeja después de crear la búsqueda, Veriux te avisa y te deja decidir: seguir con la búsqueda anterior, cancelarla y empezar con la bandeja actual, o volver a la bandeja.
+- Una publicación que ya tiene foto aprobada **no se vuelve a buscar**: se recupera sola de la biblioteca. Si le habías puesto una foto a mano, te pregunta antes de cambiarla.
+- Con el servicio local apagado la búsqueda no avanza, pero la página sigue funcionando y avisa; cuando el servicio vuelve, la búsqueda retoma sola.

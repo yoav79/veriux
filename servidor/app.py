@@ -91,6 +91,11 @@ async def biblioteca_js():
     return FileResponse(RAIZ / "biblioteca.js", media_type="application/javascript")
 
 
+@app.get("/lote.js")
+async def lote_js():
+    return FileResponse(RAIZ / "lote.js", media_type="application/javascript")
+
+
 @app.get("/buscador.css")
 async def buscador_css():
     return FileResponse(RAIZ / "buscador.css", media_type="text/css")

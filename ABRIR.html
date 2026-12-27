@@ -110,6 +110,39 @@ canvas.vista{width:min(320px,80vw);border-radius:16px;box-shadow:0 12px 40px #34
     <p class="vacio" id="vacia">Todavía no hay publicaciones en la bandeja.</p>
     <div class="tarjetas" id="tarjetas"></div>
   </section>
+  <section class="campo" id="panel_lote" hidden>
+    <h2>Búsqueda de fotografías pendientes</h2>
+    <p class="nota" id="lote_nota">Esta búsqueda queda guardada en este equipo: si cierras Veriux, puedes continuar donde la dejaste. Solo se guarda el avance de la búsqueda; los textos, precios y datos de venta de las publicaciones todavía no se guardan.</p>
+    <p class="nota" id="lote_estado"></p>
+    <p class="nota" id="lote_mensaje" role="status"></p>
+    <div class="indicadores" id="lote_indicadores">
+      <div class="indicador"><span>Publicaciones en la búsqueda</span><b id="lote_total">0</b></div>
+      <div class="indicador"><span>Fotografías recuperadas</span><b id="lote_reusadas">0</b></div>
+      <div class="indicador"><span>Fotografías pendientes</span><b id="lote_pendientes">0</b></div>
+      <div class="indicador"><span>Fotografías recibidas</span><b id="lote_capturadas">0</b></div>
+      <div class="indicador"><span>Omitidas</span><b id="lote_omitidas">0</b></div>
+      <div class="indicador"><span>Publicación actual</span><b id="lote_actual">—</b></div>
+      <div class="indicador"><span>Avance</span><b id="lote_avance">0%</b></div>
+    </div>
+    <div id="lote_global"><div class="barra"><i id="lote_barra"></i></div><span id="lote_texto"></span></div>
+    <div class="acciones" id="lote_acciones">
+      <button id="lote_iniciar" type="button">Iniciar búsqueda</button>
+      <button id="lote_pausar" type="button" class="sec">Pausar</button>
+      <button id="lote_continuar" type="button">Continuar</button>
+      <button id="lote_cancelar" type="button" class="sec">Cancelar búsqueda</button>
+      <button id="lote_revisar" type="button" class="sec">Revisar fotos pendientes de aprobación</button>
+      <button id="lote_cerrar" type="button" class="sec">Volver a la bandeja</button>
+    </div>
+    <div id="lote_decision" hidden>
+      <p class="nota">La bandeja cambió desde que se creó esta búsqueda. Elige qué quieres hacer.</p>
+      <div class="acciones">
+        <button id="lote_seguir" type="button">Continuar la búsqueda anterior</button>
+        <button id="lote_reemplazar" type="button" class="sec">Cancelar la anterior y usar la bandeja</button>
+        <button id="lote_volver" type="button" class="sec">Volver a la bandeja</button>
+      </div>
+    </div>
+    <div id="lote_lista"></div>
+  </section>
   <section class="campo" id="panel_buscador" hidden>
     <h2>Buscador de fotografías</h2>
     <p class="nota" id="bs_nota">Busca hasta 12 resultados reales por producto. Tú eliges la fotografía: nada se toma de forma automática.</p>
@@ -543,3 +576,4 @@ window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceD
 </body>
 </html>
 <script src="biblioteca.js"></script>
+<script src="lote.js"></script>

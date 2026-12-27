@@ -159,3 +159,36 @@ Content-Type: image/png
 - La interfaz de Veriux (`ABRIR.html`, `buscador.js`) sigue sin usar la API del lote: hasta R01B.2 el lote se crea por API.
 - La regresión de U02B/U02C depende de la red de Wikimedia: puede fallar intermitente por red.
 - **Windows sin probar** en este equipo (no se marca PASS).
+
+## U02C.1-R01B.2A · Interfaz web de la sesión de búsqueda (Linux)
+
+### Qué resuelve
+Veriux (la página) muestra la **sesión de búsqueda persistente** que el servicio local ya guardaba: el panel de búsqueda pendiente no se pierde al cerrar la página ni al reiniciar el equipo, y el avance se ve en vivo sin depender de la extensión de Chrome. Unidad **solo interfaz**: el backend de la sesión (`servidor/lote.py`) no se tocó; solo se añadió la ruta que sirve `lote.js`.
+
+### Implementado
+1. `lote.js` (nuevo, cliente del servicio): crea el lote desde la bandeja, recupera el lote vigente al abrir Veriux y lo vuelve a recuperar al recargar la página; iniciar, pausar, continuar, cancelar (con confirmación), omitir publicación y cambiar la consulta de un producto.
+2. Panel en `ABRIR.html`: estado de la búsqueda, contadores (publicaciones, recuperadas, pendientes, recibidas, omitidas), publicación actual, barra de avance y una fila por publicación con su estado (`Pendiente`, `En búsqueda`, `Fotografía recibida`, `Fotografía recuperada`, `Omitida`).
+3. El botón **Buscar fotografías pendientes** abre el panel (sustituye la apertura directa de Google Imágenes).
+4. **Bandeja distinta del lote vigente**: aviso con tres opciones (continuar la búsqueda anterior, cancelarla y empezar con la bandeja, volver a la bandeja). La bandeja sigue en memoria: solo el avance del lote se guarda.
+5. Fotografía principal aprobada: si la publicación no tiene foto, se recupera sola de la biblioteca; si tiene una foto puesta a mano, **se pregunta antes** de reemplazarla. Una foto pendiente de aprobación nunca se aplica sola.
+6. Revisión de fotos pendientes: el botón **Revisar fotos pendientes de aprobación** abre la biblioteca filtrada por *pendientes* de esa clave.
+7. Actualización en vivo: consulta del lote cada 3 s mientras la búsqueda está en curso; se suspende con la pestaña oculta. Si el servicio no responde, se conserva el último estado conocido y avisa; al volver la conexión el panel se reanuda solo.
+
+### Decisiones
+- El servicio local sigue siendo la autoridad del estado; la interfaz no guarda el lote en el navegador. Sin SSE ni WebSocket: consulta periódica.
+- El lote no guarda precios ni costos (ya estaba así en el backend) y la interfaz tampoco los envía.
+
+### Archivos
+- Nuevos: `lote.js` (cliente del panel de búsqueda), `QA_LOTE_UI.py` (21 comprobaciones en navegador real).
+- Modificados: `ABRIR.html` (panel y carga de `lote.js`), `buscador.css` (estilos del panel), `buscador.js` (el botón `bs_ext` abre el panel), `servidor/app.py` (ruta `GET /lote.js`), `ADR.md`, `ROADMAP.md`, `GUIA_VERO.md`, `RUN_REPORT.md`.
+
+### QA
+- `QA_LOTE_UI.py` (nuevo): Chromium real + servicio real con directorio de datos temporal. **21/21 PASS**. Cubre bandeja vacía, creación, no duplicación, recuperación al abrir y al recargar, iniciar/pausar/continuar, foto capturada por los endpoints reales de la extensión con credencial temporal de QA, progreso en vivo, bandeja distinta, cancelar con confirmación, lote de 10, productos reutilizados, foto manual no pisada, pérdida y recuperación de conexión, lote totalmente reutilizado, regresión de bandeja y descarga individual, y consola sin errores.
+- Regresión: `QA.py` (todo PASS), `QA_U02C1.py` (27/27), `QA_U02C.py` (todo PASS), `QA_LOTE.py` (32/32), `QA_EXT_U02C1.py` (todo PASS).
+- `node --check` de `lote.js` y `buscador.js`: OK. `py_compile` de los archivos Python tocados: OK. `git diff --check`: sin errores de espacio en blanco.
+
+### Pendientes y riesgos
+- **Windows sin probar: pendiente.** No se marca PASS en Windows.
+- La integración con la extensión de Chrome (transferir el lote a la extensión, capturarla y devolverla) es la unidad siguiente: hoy la captura llega por los endpoints `/api/ext/lote/*` y la interfaz solo la refleja.
+- El botón **Buscar fotografías pendientes** ya no abre Google Imágenes: esa forma de buscar sigue disponible con **Buscar en todas** del buscador por lote.
+- La búsqueda por lote del buscador (U02B) y la sesión persistente son dos caminos distintos; unificarlos es decisión de arquitectura, no de esta unidad.

@@ -28,3 +28,16 @@ label.inline{display:inline-flex;align-items:center;gap:6px;font-size:14px}
 .rs-acciones{display:flex;gap:6px}
 .rs-acciones button{flex:1;font-size:13px;padding:6px 8px}
 .bs-nota{margin:6px 0 0}
+
+/* Sesión persistente de búsqueda (U02C.1-R01B.2A) */
+#panel_lote{margin-top:18px}
+#lote_global{display:flex;align-items:center;gap:10px;margin:10px 0}
+#lote_global .barra{flex:1;height:8px;background:#e8e8e8;border-radius:6px;overflow:hidden}
+#lote_global .barra i{display:block;height:100%;width:0;background:#1a7f37;transition:width .2s}
+.lote-fila{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #e0e0e0;border-radius:10px;padding:8px 10px;margin:6px 0;background:#fff}
+.lote-fila .lote-clave{min-width:110px}
+.lote-fila .lote-desc{color:#555;font-size:13px;flex:1;min-width:120px}
+.lote-fila input{padding:6px 8px;border:1px solid #c9c9c9;border-radius:8px;font-size:13px;flex:1;min-width:170px}
+.lote-fila .lote-acciones{display:flex;gap:6px;flex-wrap:wrap}
+.lote-fila button{font-size:13px;padding:6px 10px}
+#lote_decision{border:1px solid #d8d8d8;border-radius:10px;padding:10px;margin:10px 0;background:#fafafa}

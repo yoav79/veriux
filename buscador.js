@@ -365,40 +365,11 @@
     aviso('Búsqueda cancelada.')
   }
 
-  /* ------------------ lote con extensión Chrome ------------------
-     «Buscar fotografías pendientes»: arma la sesión ordenada y prepara la
-     búsqueda del primer producto pendiente. La página no puede hablar
-     directamente con la extensión (requeriría un ID fijo), así que:
-     1) registra la sesión en el servicio (/api/ext/bandeja necesita token,
-        que vive solo en la extensión), y
-     2) abre Google Imágenes con la consulta del primer producto sin foto
-        aprobada. Vero elige cada foto con clic derecho → «Enviar a
-        Veriux» y confirma en el popup del ícono de Veriux, que muestra el
-        progreso. Sin extensión instalada, Veriux sigue funcionando igual:
-        solo cambia el aviso. */
-  async function loteExtension(){
-    if(!conServicio){aviso('El buscador necesita el servicio local.');return}
-    const items=V.estado.items.slice()
-    if(!items.length){aviso('Agrega primero publicaciones a la bandeja.');return}
-    const mapa=await consultasDe(items)
-    // primer producto SIN fotografía aprobada en la biblioteca
-    let primero=null
-    try{
-      const claves=items.map(i=>i.key).join(',')
-      const d=await pedir('/api/biblioteca/principales?claves='+encodeURIComponent(claves))
-      for(const it of items){
-        if(!d.principales[it.key]){primero=it;break}
-      }
-    }catch(_){primero=items[0]}
-    if(!primero){aviso('Todas las publicaciones ya tienen fotografía aprobada.');return}
-    const info=mapa.get(primero.key)||{}
-    const consulta=info.consulta||primero.origName
-    window.open('https://www.google.com/search?tbm=isch&udm=2&q='+
-      encodeURIComponent(consulta),'_blank','noopener')
-    aviso('Se abrió Google Imágenes para '+primero.key+
-      '. En cada imagen: clic derecho → «Enviar a Veriux», revisa y confirma '+
-      'en el ícono de Veriux (✏ el puerto y el código la primera vez). '+
-      'Al terminar una, vuelve aquí y usa este botón para el siguiente pendiente.')
+  /* ------------------ búsqueda pendiente (lote persistente) ------------------
+     «Buscar fotografías pendientes» ya no arma una sesión aparte: crea o
+     recupera el lote en el servicio local (lote.js) y muestra su avance. */
+  function loteExtension(){
+    if(window.loteUI)window.loteUI.buscarPendientes()
   }
   document.getElementById('bs_ext').onclick=loteExtension
 
