@@ -165,8 +165,14 @@ body:has(#paso3:not([hidden])) #editor :is(.ayuda,.acciones,#editor_nota,#nota_e
 #mensaje3{color:#693e84;overflow-wrap:anywhere}
 #mensaje3:empty{display:none}
 @media(max-width:700px){#paso3 small{display:none}#paso3 .pie-paso{gap:5px;padding:7px}#paso3 .pie-paso button{font-size:12px;padding:9px 7px}#paso3 .acciones{gap:5px}#ventana3 .fila3{flex-wrap:wrap}}
+</style><style>
+.sin-buscador-anterior :is(#f_buscar,#f_extension,#bs_ext,#bs_todas,#buscar_una,#panel_lote,#panel_buscador){display:none!important}
 </style></head>
 <body>
+<script>
+const respaldoFotos=new URLSearchParams(location.search).get('respaldo')==='1'
+if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
+</script>
 <header>
   <div class="marca"><b>Veriux</b><small>Papelera Reyes</small></div>
   <div class="indicadores">
@@ -611,13 +617,20 @@ for(const id of ['editor','bandeja','panel_biblioteca']){
   el(id).hidden=true
   el('modal').append(el(id))
 }
-el('lote_revisar').addEventListener('click',()=>ventanaPanel('panel_biblioteca'))
-el('lote_lista').addEventListener('click',e=>{
-  if(e.target.closest('button')?.textContent.includes('Revisar'))ventanaPanel('panel_biblioteca')
-})
-el('modal').addEventListener('click',e=>{
-  if(e.target.closest('#buscar_una,#bs_ext,#bs_todas,[data-accion="buscar"]'))el('modal').close()
-})
+if(respaldoFotos){
+  el('lote_revisar').addEventListener('click',()=>ventanaPanel('panel_biblioteca'))
+  el('lote_lista').addEventListener('click',e=>{
+    if(e.target.closest('button')?.textContent.includes('Revisar'))ventanaPanel('panel_biblioteca')
+  })
+  el('modal').addEventListener('click',e=>{
+    if(e.target.closest('#buscar_una,#bs_ext,#bs_todas,[data-accion="buscar"]'))el('modal').close()
+  })
+}else{
+  el('buscar_una').remove()
+  el('bs_todas').parentElement.remove()
+  el('panel_lote').remove()
+  el('panel_buscador').remove()
+}
 function mostrarEditor(){
   ventanaPanel('editor')
 }
@@ -819,7 +832,7 @@ function tarjeta(it,idx){
   boton('Subir','subir','sec').disabled=idx===0
   boton('Bajar','bajar','sec').disabled=idx===estado.items.length-1
   boton('Ver / editar','ver','sec')
-  boton('Buscar foto','buscar','sec')
+  if(respaldoFotos)boton('Buscar foto','buscar','sec')
   boton('Descargar','descargar').disabled=es!=='LISTA'
   boton('Eliminar','borrar','peligro')
   art.appendChild(div)
@@ -989,7 +1002,7 @@ function agregar(){
   estado.items.push(d)
   estado.draft=null
   estado.editingId=d.id
-  msg(clavesBandeja()>MAX
+  msg(respaldoFotos&&clavesBandeja()>MAX
     ?('Publicación agregada. La bandeja suma '+clavesBandeja()+' claves: el lote de búsqueda admite 10 por tanda, las demás siguen guardadas para otra tanda.')
     :'Publicación agregada a la bandeja.')
   pintarFormulario()
@@ -1224,8 +1237,17 @@ window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceD
 </script>
 <script src="revision.js"></script>
 <script src="fotografias.js"></script>
-<script src="buscador.js"></script>
+<script src="biblioteca.js"></script>
+<script>
+// La interfaz habitual nunca recupera ni consulta lotes antiguos.
+if(respaldoFotos){
+  for(const src of ['buscador.js','lote.js']){
+    const script=document.createElement('script')
+    script.async=false
+    script.src=src
+    document.body.append(script)
+  }
+}
+</script>
 </body>
 </html>
-<script src="biblioteca.js"></script>
-<script src="lote.js"></script>
