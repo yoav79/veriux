@@ -27,6 +27,7 @@ window.revision=(()=>{
     for(const i of a){
       const b=document.createElement('button'), c=lienzo(i,270), t=document.createElement('span')
       b.className='pub'+(c.valido?'':' invalida')
+      if(c.valido)window.historial?.archivar(i,lienzo)
       b.dataset.id=i.id
       t.textContent=(c.valido?'':'Revisar · ')+nombre(i)
       b.title=nombre(i)+' · '+i.key

@@ -24,6 +24,7 @@ from . import ext
 from . import lote
 from . import brave
 from . import entrega
+from .publicaciones import router as archivo_publicaciones
 from . import catalogo
 import json
 from zipfile import BadZipFile
@@ -32,6 +33,14 @@ from . import familias
 
 RAIZ = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
+
+app.include_router(archivo_publicaciones)
+
+
+@app.get("/publicaciones.js")
+def archivo_js():
+    return FileResponse(RAIZ / "publicaciones.js", media_type="application/javascript")
+
 
 CACHE_RESULTADOS: dict[str, tuple[float, list[dict]]] = {}
 CACHE_IMAGENES: dict[str, tuple[float, bytes, str, int, int]] = {}
