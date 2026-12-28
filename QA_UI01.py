@@ -25,8 +25,7 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 RAIZ = Path(__file__).resolve().parent
-KIT = Path('/home/yoab/Dev/veriux-design/kit')
-SALIDA = Path('/home/yoab/Dev/veriux-salida')
+SALIDA = Path(os.environ.get('VERIUX_QA_SALIDA') or tempfile.mkdtemp(prefix='veriux-salida-'))
 FALLOS = []
 
 
@@ -62,7 +61,7 @@ def main():
     entorno['VERIUX_DATA_DIR'] = str(temporal / 'datos')
     entorno['VERIUX_NO_ABRIR'] = '1'
     servidor = subprocess.Popen(
-        [str(RAIZ / '.venv/bin/python'), '-m', 'uvicorn', 'servidor.app:app',
+        [sys.executable, '-m', 'uvicorn', 'servidor.app:app',
          '--host', '127.0.0.1', '--port', str(puerto)],
         cwd=str(RAIZ), env=entorno,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -81,15 +80,17 @@ def main():
 
 
 def imagenes_de_prueba(destino):
-    """Tres imágenes reales para las publicaciones de muestra."""
-    nombres = ['01_Marcatexto.png', '02_Tijera.png', '03_Pegamento.png', '04_Foamy.png']
+    """Usar fotos por clave si están disponibles. Sin ellas, controles de color explícitos."""
+    destino.mkdir(parents=True, exist_ok=True)
+    carpeta = os.environ.get('VERIUX_QA_FOTOS')
     rutas = []
-    for n in nombres:
-        origen = KIT / 'referencias' / n
-        destino.mkdir(parents=True, exist_ok=True)
-        copia = destino / n
-        shutil.copyfile(origen, copia)
-        rutas.append(copia)
+    for clave, color in zip(('AC 010', 'AZ 111', 'AZ 002', 'AZ 003'), ('black', 'red', 'orange', 'pink')):
+        if carpeta:
+            ruta = Path(carpeta) / (clave + '.jpg')
+        else:
+            ruta = destino / (clave + '.png')
+            Image.new('RGB', (300, 420), color).save(ruta)
+        rutas.append(ruta)
     return rutas
 
 
@@ -98,7 +99,7 @@ def probar(puerto, temporal):
     fotos = imagenes_de_prueba(temporal / 'fotos')
     errores = []
     with sync_playwright() as p:
-        navegador = p.chromium.launch()
+        navegador = p.chromium.launch(executable_path=os.environ.get('VERIUX_CHROMIUM'))
         pagina = navegador.new_page(viewport={'width': 1360, 'height': 1000})
         pagina.on('console', lambda m: errores.append(m.text[:200]) if m.type == 'error' else None)
         pagina.on('pageerror', lambda e: errores.append(str(e)[:300]))
@@ -135,12 +136,14 @@ def probar(puerto, temporal):
         check('05 Importar Excel avisa que no hay importador y conserva la vía actual',
               'no hay importador' in aviso and 'publicar' in aviso, aviso[:90])
         # limpiar la bandeja para seguir con la selección explícita
+        pagina.click('#verBandeja')
         while pagina.locator('#tarjetas .tarjeta').count():
             pagina.click('#tarjetas .tarjeta:nth-child(1) button[data-accion="borrar"]')
             pagina.wait_for_timeout(200)
         check('06 La bandeja vuelve a quedar vacía tras quitar las sugerencias',
               pagina.locator('#tarjetas .tarjeta').count() == 0)
 
+        pagina.click('#cerrar')
         # selección y precio por clave
         for clave, precio in (('AC 010', '25.00'), ('AZ 111', '18.00'),
                               ('AZ 002', '30.00'), ('AZ 003', '30.00')):
@@ -164,6 +167,7 @@ def probar(puerto, temporal):
             pagina.fill('#unidad', 'Por pieza')
             pagina.wait_for_timeout(200)
             pagina.fill('#precio', '30.00')
+            pagina.click('#cerrar')
             pagina.wait_for_timeout(200)
         for clave, unidad, precio in (('AC 010', 'Por pliego', '25.00'),
                                       ('AZ 111', 'Por pieza', '18.00')):
@@ -172,6 +176,7 @@ def probar(puerto, temporal):
             pagina.fill('#unidad', unidad)
             pagina.wait_for_timeout(200)
             pagina.fill('#precio', precio)
+            pagina.click('#cerrar')
             pagina.wait_for_timeout(200)
         pagina.screenshot(path=str(SALIDA / 'paso1_productos.png'), full_page=True)
 
