@@ -58,6 +58,7 @@
       const p=await V.cargarFoto(archivo)
       if(item.photo)V.liberarFoto(item)
       item.photo=p
+      item.confirmed=false
       const info=await pedir('/api/biblioteca/revision?clave='+encodeURIComponent(item.key)+
         '&descripcion='+encodeURIComponent(item.origName))
       V.render()
@@ -79,8 +80,11 @@
       if(src instanceof HTMLCanvasElement){
         blob=await new Promise(res=>src.toBlob(res,'image/png'))
       }else{
-        const respuesta=await fetch(src)
-        blob=await respuesta.blob()
+        const cv=document.createElement('canvas')
+        cv.width=d.photo.w
+        cv.height=d.photo.h
+        cv.getContext('2d').drawImage(src,0,0)
+        blob=await new Promise(res=>cv.toBlob(res,'image/png'))
       }
       const respuesta=await fetch('/api/biblioteca/guardar',{
         method:'POST',body:blob,
@@ -169,6 +173,7 @@
           const p=await V.cargarFoto(archivo)
           if(item.photo)V.liberarFoto(item)
           item.photo=p
+      item.confirmed=false
           item.confirmed=false
           const ok=document.getElementById('ok');if(ok)ok.checked=false
           V.render()
