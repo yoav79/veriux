@@ -46,7 +46,7 @@ python QA_EXT_U02C1.py
 
 ## Documentos
 
-`AGENTS.md` (reglas), `ADR.md` (decisiones), `ROADMAP.md`, `RUN_REPORT.md` (evidencia), `GUIA_VERO.md` (guía de uso).
+`AGENTS.md` (reglas), `ADR.md` (decisiones), `ROADMAP.md`, `RUN_REPORT.md` (evidencia), `GUIA_VERO.md` (guía de uso). La especificación del exportador del ERP y su plantilla están en `docs/erp/`.
 
 ## Extensión de Chrome (U02C.1)
 Carpeta `extension-chrome/`: captura asistida desde Google Imágenes con clic derecho → «Enviar a Veriux». Instalación local descomprimida, guía en `GUIA_EXTENSION_VERO.md`. Las fotografías entran pendientes de aprobación a la biblioteca; sin la extensión Veriux funciona igual que antes. Permisos mínimos (`contextMenus`, `storage`, `alarms` + `127.0.0.1`/`localhost`), puerto del servicio configurable en el popup y confirmación explícita de la fotografía antes de guardarla en una sesión de lote. Pendientes: transferencia automática del lote desde Veriux, captura HTTPS completa dentro del navegador, menú contextual nativo, Google Imágenes con interacción humana, Chrome estable y Windows.
