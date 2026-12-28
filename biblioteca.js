@@ -45,10 +45,11 @@
   window.biblioteca={}
   window.biblioteca.recuperarPrincipal=async function(item){
     if(!conServicio||!item)return
+    const previa=item.photo, turno=item.tok
     try{
       const d=await pedir('/api/biblioteca/principales?claves='+encodeURIComponent(item.key))
       const f=(d.principales||{})[item.key]
-      if(!f)return
+      if(!f||previa!==item.photo||turno!==item.tok)return
       // No sobrescribir una foto elegida a mano sin confirmación.
       if(item.photo&&!confirm('La biblioteca tiene una fotografía aprobada para '+item.key+'. ¿Reemplazar la foto actual?'))return
       const respuesta=await fetch('/api/biblioteca/imagen/'+f.foto_id+'/proc')
@@ -56,6 +57,7 @@
       const blob=await respuesta.blob()
       const archivo=new File([blob],f.nombre_archivo||'biblioteca',{type:blob.type||'image/jpeg'})
       const p=await V.cargarFoto(archivo)
+      if(previa!==item.photo||turno!==item.tok)return
       if(item.photo)V.liberarFoto(item)
       item.photo=p
       item.confirmed=false

@@ -57,7 +57,7 @@ def main():
     SALIDA.mkdir(parents=True, exist_ok=True)
     temporal = Path(tempfile.mkdtemp(prefix='veriux-ui01-'))
     puerto = puerto_libre()
-    entorno = dict(os.environ)
+    entorno = dict(os.environ, BRAVE_API_KEY='')
     entorno['VERIUX_DATA_DIR'] = str(temporal / 'datos')
     entorno['VERIUX_NO_ABRIR'] = '1'
     servidor = subprocess.Popen(
@@ -185,20 +185,22 @@ def probar(puerto, temporal):
         pagina.wait_for_timeout(400)
         check('09 El flujo salta a Fotografías',
               pagina.locator('#paso2').is_visible() and not pagina.locator('#paso1').is_visible())
-        check('10 Solo se muestra la publicación pendiente actual',
-              pagina.locator('#foto_actual').is_visible()
-              and pagina.locator('#foto_lista .foto-item').count() == 4,
-              'lista=%d' % pagina.locator('#foto_lista .foto-item').count())
+        check('10 Se ven las cuatro tarjetas',
+              pagina.locator('#foto_resumen').is_visible()
+              and pagina.locator('#mosaico article').count() == 4,
+              'lista=%d' % pagina.locator('#mosaico article').count())
         for indice, foto in enumerate(fotos):
-            pagina.locator('#foto_lista .foto-item').nth(indice).click()
+            pagina.locator('#mosaico article').nth(indice).click()
             pagina.wait_for_timeout(200)
             with pagina.expect_file_chooser() as fc:
-                pagina.click('#f_subir')
+                pagina.locator('#mosaico article').nth(indice).get_by_text('Subir foto').click()
             fc.value.set_files(str(foto))
             pagina.wait_for_timeout(700)
-        pendientes = pagina.locator('#foto_actual').inner_text()
+            pagina.locator('#mosaico article').nth(indice).get_by_text('Correcta').click()
+            pagina.wait_for_function("document.querySelectorAll('#mosaico article.listo').length === %s" % (indice+1))
+        pendientes = pagina.locator('#foto_resumen').inner_text()
         check('11 Las cuatro publicaciones tienen fotografía',
-              pagina.locator('#foto_lista .foto-item .ok').count() == 4,
+              pagina.locator('#mosaico article.listo').count() == 4,
               'panel=%s' % pendientes[:80])
         pagina.screenshot(path=str(SALIDA / 'paso2_fotografias.png'), full_page=True)
 

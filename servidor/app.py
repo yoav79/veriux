@@ -22,6 +22,7 @@ from . import seguridad
 from . import biblioteca
 from . import ext
 from . import lote
+from . import brave
 
 RAIZ = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
@@ -781,3 +782,11 @@ async def ext_lote_captura(lote_id: str, request: Request):
         return _error_lote(exc)
     except seguridad.ContenidoInvalido as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+app.include_router(brave.router)
+
+
+@app.get("/fotografias.js")
+async def fotografias_js():
+    return FileResponse(RAIZ / "fotografias.js", media_type="application/javascript")

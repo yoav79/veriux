@@ -125,7 +125,21 @@ dialog .vista{max-width:245px}
 #aviso:empty{display:none}
 @media(max-width:760px){main{padding:14px}.split{grid-template-columns:1fr}#foto_lista{max-height:155px}#rev_galeria{grid-template-columns:repeat(2,minmax(0,1fr))}.modos button,.modos span.nota,#pasos button,header button.sec{font-size:12px;padding:8px}.modos{gap:5px}.marca small{display:none}.tabla-caja{padding:0 5px}.pie-paso{flex-wrap:wrap}.pub{padding:5px}}
 </style>
-</head>
+<style>
+#paso2 .mosaico{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,196px),1fr));gap:14px}
+.mosaico article{background:white;border:1px solid #e4dcea;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;overflow-wrap:anywhere}
+.mosaico article.activa{outline:2px solid #9269bf}
+.mosaico article.listo{border-color:#70ba97}
+.mosaico b{font-size:14px;flex:1}
+.mosaico canvas,.opciones img{width:100%;height:154px;object-fit:contain}
+.mosaico button,.opciones button{font-size:14px;padding:9px}
+.mosaico small{color:#685979}
+#elegir{width:min(850px,94vw);max-height:88vh;border:none;border-radius:20px;padding:22px}
+#elegir::backdrop{background:#24123988}
+.opciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px;margin-top:15px}
+.opciones img{height:118px}
+#paso2 .pie-paso{position:sticky;bottom:0;background:#faf8ff;padding:12px}
+</style></head>
 <body>
 <header>
   <div class="marca"><b>Veriux</b><small>Papelera Reyes</small></div>
@@ -168,6 +182,10 @@ dialog .vista{max-width:245px}
 
   <!-- ============================ PASO 2 · FOTOGRAFÍAS ============================ -->
   <section id="paso2" hidden>
+    <dialog id="elegir"><button class="sec" style="float:right" onclick="this.parentElement.close()">Cerrar</button>
+      <h2></h2><form class="acciones"><input maxlength="250" required aria-label="Buscar otra foto"><button>Buscar</button></form>
+      <p role="status"></p><div class="opciones"></div></dialog>
+    <div id="mosaico" hidden></div>
     <h1>Completa las fotografías</h1>
     <p class="nota">Elige una foto para cada producto. Puedes pegarla aquí con Ctrl + V.</p>
     <div class="modos" id="foto_resumen"></div>
@@ -385,6 +403,7 @@ function liberarFoto(it){
   if(!it)return
   it.fotosGrupo=null
   it.photo=null
+  it.porGuardar=null
 }
 /* Color y clave por variante: el color sale del catálogo, nunca inventado. */
 const COLORES=['AMARILLO','NARANJA','ROSA','ROJO','NEGRO','AZUL','VERDE','TRANSPARENTE',
@@ -528,6 +547,7 @@ async function aplicarFoto(item,file){
     if(item.photo&&!confirm('La publicación '+item.key+' ya tiene una fotografía. ¿Reemplazarla?'))return
     if(item.photo)liberarFoto(item)
     item.photo=p
+    item.porGuardar=p
     if(estado.paso===1)estado.fotoId=pendientes()[0]?.id||item.id
     item.confirmed=false
     const ok=el('ok');if(ok)ok.checked=false
@@ -655,6 +675,7 @@ function renderTabla(){
 function pendientes(){return estado.items.filter(i=>!i.photo)}
 function escapar(s){const t=document.createElement('span');t.textContent=s;return t.innerHTML}
 function renderPaso2(){
+  if(window.fotosBrave && location.protocol!=='file:')return fotosBrave.pintar()
   const items=estado.items
   const conFoto=items.filter(i=>i.photo).length
   const pend=pendientes()
@@ -1000,7 +1021,7 @@ function alternarProducto(key,on){
     estado.editingId=nuevo.id
     msg('Publicación agregada a la bandeja: '+key+'. Escribe el precio y la presentación.')
     render()
-    if(window.biblioteca&&window.biblioteca.recuperarPrincipal)window.biblioteca.recuperarPrincipal(nuevo)
+    if(window.biblioteca) nuevo.recuperando=window.biblioteca.recuperarPrincipal(nuevo)
   }else{
     if(!it)return
     if(!confirm('¿Quitar la publicación '+it.key+' de la bandeja?')){renderTabla();return}
@@ -1226,7 +1247,14 @@ el('tarjetas').onclick=e=>{
 }
 el('pasos').onclick=e=>{
   const b=e.target.closest('button[data-paso]')
-  if(b)irA(Number(b.dataset.paso))
+  if(!b||window.fotosBrave?.ocupado())return
+  if(estado.paso===1&&b.dataset.paso==='2'&&location.protocol!=='file:'){
+    if(el('ir_revision').disabled)msg('Completa las fotografías antes de continuar.')
+    else if(estado.items.some(fotosBrave.pendiente))msg('Revisa las fotos y pulsa Aprobar todas y continuar.')
+    else irA(2)
+    return
+  }
+  irA(Number(b.dataset.paso))
 }
 el('q').oninput=()=>renderTabla()
 document.querySelectorAll('.modos [data-modo]').forEach(b=>{
@@ -1261,7 +1289,7 @@ document.querySelectorAll('.modos [data-modo]').forEach(b=>{
 el('ir_fotos').onclick=()=>{
   if(!estado.items.length){msg('Selecciona al menos un producto.');return}
   const pendientes=estado.items.filter(i=>!i.photo).length
-  if(!pendientes){irA(2);msg('Todas las publicaciones tienen fotografía: se saltó la pantalla de fotografías.');return}
+  if(!pendientes&&!estado.items.some(i=>i.porGuardar)){irA(2);msg('Todas las publicaciones tienen fotografía: se saltó la pantalla de fotografías.');return}
   irA(1)
 }
 el('volver_productos').onclick=()=>irA(0)
@@ -1287,14 +1315,15 @@ el('rev_galeria').onclick=e=>{
   else if(acc==='dividir')dividirGrupo(it)
 }
 document.addEventListener('paste',e=>{
-  if(estado.paso!==1||el('modal').open)return
+  if(estado.paso!==1||el('modal').open||el('elegir').open)return
   if(e.target&&e.target.closest&&e.target.closest('#panel_buscador,input,textarea'))return
   const f=e.clipboardData&&e.clipboardData.files&&e.clipboardData.files[0]
   if(!f||!/^image\//.test(f.type||''))return
   const it=estado.items.find(i=>i.id===estado.fotoId)||pendientes()[0]
   if(!it)return
   e.preventDefault()
-  aplicarFoto(it,f)
+  if(window.fotosBrave&&location.protocol!=='file:')fotosBrave.subir(it,f)
+  else aplicarFoto(it,f)
 })
 window.addEventListener('beforeunload',e=>{
   if(estado.items.length>0){
@@ -1311,6 +1340,7 @@ irA(0)
 window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceDe,MAX,irA,
   alternarProducto,precioFila,descargar,pendientes,normalizar}
 </script>
+<script src="fotografias.js"></script>
 <script src="buscador.js"></script>
 </body>
 </html>
