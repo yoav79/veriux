@@ -24,6 +24,10 @@ from . import ext
 from . import lote
 from . import brave
 from . import entrega
+from . import catalogo
+import json
+from zipfile import BadZipFile
+from xml.etree.ElementTree import ParseError
 from . import familias
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -81,7 +85,32 @@ async def raiz():
 
 @app.get("/productos.js")
 async def productos():
-    return FileResponse(RAIZ / "productos.js", media_type="application/javascript")
+    if catalogo.ruta().exists():
+        registros = json.loads(catalogo.ruta().read_text(encoding="utf8"))
+        script = "const registrosERP=" + json.dumps(registros) + ";"
+        script += "window.erpPorClave=new Map(registrosERP.map(r=>[r.clave,r]));"
+        script += "const productos=registrosERP.map(r=>[r.clave,r.nombre]);"
+        return Response(script, media_type="application/javascript", headers={"Cache-Control":"no-store"})
+    return FileResponse(RAIZ / "productos.js", media_type="application/javascript", headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/catalogo/importar")
+async def importar_catalogo(request: Request, formato: str, aplicar: bool = False):
+    if request.headers.get("x-veriux") != "catalogo":
+        return JSONResponse({"error":"Abre Veriux en esta computadora."}, status_code=403)
+    datos = bytearray()
+    async for parte in request.stream():
+        if len(datos) + len(parte) > catalogo.MAX_BYTES:
+            return JSONResponse({"error":"El archivo supera 16 MB."}, status_code=413)
+        datos.extend(parte)
+    try:
+        registros, total = await asyncio.to_thread(catalogo.leer, bytes(datos), formato)
+    except (ValueError, KeyError, BadZipFile, ParseError, OSError) as error:
+        return JSONResponse({"error":str(error)}, status_code=400)
+    if aplicar:
+        await asyncio.to_thread(catalogo.guardar, registros)
+    return {"total":total, "disponibles":len(registros),
+            "sinPrecio":sum(not r["precio"] for r in registros)}
 
 
 @app.get("/buscador.js")

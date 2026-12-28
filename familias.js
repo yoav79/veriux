@@ -20,6 +20,15 @@ window.familias=(()=>{
   }
   for(const [clave,descripcion] of productos){
     const n=descripcion.trim().toUpperCase().replace(/\s+/g,' ')
+    const erp=window.erpPorClave?.get(clave)
+    if(erp){
+      if(erp.familia){
+        const id=JSON.stringify([erp.familia,erp.unidad])
+        if(!detectadas.has(id))detectadas.set(id,{nombre:erp.familia,unidad:erp.unidad,variantes:[]})
+        detectadas.get(id).variantes.push({clave,descripcion,grupo:'',etiqueta:erp.variante||descripcion})
+      }
+      continue
+    }
     const formato=formatos.find(([re])=>re.test(n)), m=n.match(patron)
     if(!formato&&!m)continue
     const nombre=formato?.[1]||titulo(m[1])
@@ -411,10 +420,10 @@ window.familias=(()=>{
   const grupos=[...propuestas]
   const conocidas=new Set(grupos.flatMap(f=>f.variantes.map(v=>v.clave)))
   for(const [clave,nombre] of productos)if(!conocidas.has(clave)){
-    grupos.push({nombre,unidad:'',variantes:[variante(clave)]})
+    grupos.push({nombre,unidad:window.erpPorClave?.get(clave)?.unidad||'',variantes:[variante(clave)]})
   }
   for(const f of grupos){
-    f.busqueda=normalizar([f.nombre,f.unidad,...f.variantes.map(v=>v.clave+' '+v.descripcion+' '+v.grupo)].join(' '))
+    f.busqueda=normalizar([f.nombre,f.unidad,...f.variantes.map(v=>v.clave+' '+v.descripcion+' '+v.grupo+' '+(window.erpPorClave?.get(v.clave)?.categoria||''))].join(' '))
     f.keys=new Set(f.variantes.map(v=>v.clave))
   }
   function nodo(p,t,s='',clase=''){
@@ -529,7 +538,7 @@ window.familias=(()=>{
     const distinto=desglosadas.has(f)||new Set(a.map(precio)).size>1
     const modo=preguntas.has(f)||a.length<2?'preguntar':previas[0]?.familia?'una':'varias'
     function elegir(lista,m){
-      const vs=lista.map(v=>({clave:v.clave,color:v.etiqueta,grupo:v.grupo,hex:'',precio:precio(v)??(distinto?'':precio(a[0]||v)||'')}))
+      const vs=lista.map(v=>({clave:v.clave,color:v.etiqueta,grupo:v.grupo,hex:'',precio:precio(v)??window.erpPorClave?.get(v.clave)?.precio??(distinto?'':precio(a[0]||v)||'')}))
       cambiar(f,previas,vs,m)
     }
     const unica=f.variantes.length===1, completa=a.length===f.variantes.length
@@ -547,7 +556,10 @@ window.familias=(()=>{
     }
     const todo=btn(fila,unica?(completa?'Quitar':'Elegir'):(completa?'Quitar todos':'Elegir todos juntos'),()=>elegir(completa?[]:f.variantes,'una'))
     if(!completa)todo.className=''
-    if(!a.length)return
+    if(!a.length){
+      if(f.variantes.some(v=>window.erpPorClave?.get(v.clave)?.precio===''))nodo(card,'small','Falta precio · Puedes escribirlo al elegir.')
+      return
+    }
     if(a.length>1){
       const q=nodo(card,'div','','linea decision')
       nodo(q,'strong',modo==='preguntar'?'¿Cómo quieres publicarlos?':modo==='varias'?a.length+' publicaciones por separado':a.length<=6?'Los '+a.length+' juntos en una publicación':previas.length+' publicaciones agrupadas')

@@ -239,10 +239,18 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
       </svg>
       <span>Configuración</span>
     </summary>
-    <div><button type="button" class="sec" id="verBib">Biblioteca de fotografías</button></div>
+    <div><button type="button" class="sec" id="abrirCatalogo">Actualizar catálogo</button><button type="button" class="sec" id="verBib">Biblioteca de fotografías</button></div>
   </details>
 </header>
 <div id="aviso" role="status"></div><dialog id="modal"><button class="sec" id="cerrar">Listo · Volver</button></dialog>
+<dialog id="importador">
+<h2>Actualizar catálogo</h2>
+<p>Elige el Excel (.xlsx) o CSV del ERP.</p>
+<input id="archivoERP" aria-label="Archivo del ERP" type="file" accept=".csv,.xlsx">
+<p id="resumenERP" role="status"></p>
+<button id="aplicarERP" disabled>Actualizar catálogo</button>
+<button id="cerrarERP" class="sec">Cerrar</button>
+</dialog>
 <main>
   <nav class="pasos" id="pasos"></nav>
 
@@ -482,7 +490,7 @@ const logo=new Image()
 const estado={items:[],editingId:null,draft:null,nextId:1,paso:0,modo:0,individual:false,indice:0,
   fotoId:null,editorAbierto:false}
 
-const nuevoItem=(key,nombre)=>({id:0,key,origName:nombre,name:nombre,price:'',unit:'',
+const nuevoItem=(key,nombre)=>({id:0,key,origName:nombre,name:nombre,price:window.erpPorClave?.get(key)?.precio||'',unit:window.erpPorClave?.get(key)?.unidad||'',
   photo:null,confirmed:false,borrador:false,tocado:false,tok:0,
   plantilla:'',plantillaManual:false,variantes:[{clave:key,color:colorDe(nombre),hex:''}],marcado:false})
 
@@ -701,6 +709,36 @@ el('modal').addEventListener('close',()=>{
 })
 el('cerrar').onclick=()=>el('modal').close()
 const ajustes=el('ajustes')
+el('abrirCatalogo').onclick=()=>{
+  cerrarAjustes()
+  if(location.protocol==='file:'){msg('Inicia el servicio local para actualizar el catálogo.');return}
+  el('importador').showModal()
+}
+el('cerrarERP').onclick=()=>el('importador').close()
+async function importarERP(aplicar){
+  const archivo=el('archivoERP'), f=archivo.files[0], aviso=el('resumenERP')
+  el('aplicarERP').disabled=true
+  if(!f)return
+  if(aplicar&&estado.items.length&&!confirm('Actualizar cerrará la selección actual. ¿Continuar?')){
+    el('aplicarERP').disabled=false
+    return
+  }
+  archivo.disabled=true
+  aviso.textContent=aplicar?'Guardando…':'Leyendo archivo…'
+  try{
+    const formato=encodeURIComponent(f.name.split('.').pop().toLowerCase())
+    const r=await fetch('/api/catalogo/importar?formato='+formato+'&aplicar='+aplicar,
+      {method:'POST',headers:{'X-Veriux':'catalogo'},body:f})
+    const datos=await r.json()
+    if(!r.ok)throw Error(datos.error||'No se pudo leer el archivo.')
+    aviso.textContent=datos.total+' filas · '+datos.disponibles+' productos disponibles · '+datos.sinPrecio+' sin precio. Esta lista reemplazará al catálogo actual.'
+    if(aplicar)location.reload()
+    else el('aplicarERP').disabled=false
+  }catch(error){aviso.textContent=error.message}
+  finally{archivo.disabled=false}
+}
+el('archivoERP').onchange=()=>importarERP(false)
+el('aplicarERP').onclick=()=>importarERP(true)
 function cerrarAjustes(){
   ajustes.open=false
   ajustes.querySelector('summary').focus({preventScroll:true})
@@ -764,15 +802,16 @@ function notaEditor(){
 /* ---- paso 1: tabla de productos ---- */
 const filas=new Map()
 function renderTabla(){
+  if(window.erpPorClave&&el('avanzado').hidden){window.familias?.actualizar();return}
   const cuerpo=el('tbody')
   if(!filas.size){
     productos.forEach(([k,nombre])=>{
       const tr=document.createElement('tr')
       tr.dataset.key=k
-      tr.innerHTML='<td><input type="checkbox" class="sel" aria-label="Elegir '+k+'"></td>'+
+      tr.innerHTML='<td><input type="checkbox" class="sel" aria-label="Elegir producto"></td>'+
         '<td><span class="nomb"></span><br><small class="clav"></small></td>'+
         '<td class="ex">—</td>'+
-        '<td><input type="number" step=".01" min="0" class="precio" aria-label="Precio de '+k+'"></td>'+
+        '<td><input type="number" step=".01" min="0" class="precio" aria-label="Precio del producto"></td>'+
         '<td class="fot"></td>'+
         '<td><button type="button" class="sec editar">Editar</button></td>'
       tr.querySelector('.nomb').textContent=nombre
@@ -807,7 +846,7 @@ function renderTabla(){
       if(fot.innerHTML!==t)fot.innerHTML=t
     }else if(fot.innerHTML!=='—')fot.innerHTML='—'
   })
-  el('nota_datos').textContent=
+  el('nota_datos').textContent=window.erpPorClave?'Catálogo del ERP · Solo productos disponibles.':
     'El catálogo cargado trae clave, nombre y descripción. No incluye existencias ni precios: confirma el precio en tu sistema y la existencia con Vero. La hoja PUBLICAR no tiene importador en esta versión; para cambiarla usa actualizar.py.'
   el('sel_txt').textContent=estado.items.length+' de '+MAX+' publicaciones · '+clavesBandeja()+' claves'
   window.familias?.actualizar()
@@ -991,11 +1030,13 @@ function render(){
   el('i_pend').textContent=items.filter(i=>estadoDe(i)!=='LISTA').length
   el('i_espacios').textContent=MAX-items.length
   const sel=el('sku')
+  if(!window.erpPorClave||!sel.options.length){
   sel.innerHTML=''
   productos.forEach(([k,n],i)=>{
     const usada=items.some(x=>x.key===k)
     sel.add(new Option(k+' · '+n+(usada?' (ya en la bandeja)':''),i))
   })
+  }
   const d=actual()
   if(d){
     const i=productos.findIndex(p=>p[0]===d.key)
