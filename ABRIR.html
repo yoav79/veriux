@@ -196,7 +196,27 @@ body:has(#paso3:not([hidden])) #editor :is(.ayuda,.acciones,#editor_nota,#nota_e
 #famInfo{flex:1;min-width:135px}
 #familiaDlg .pie-paso{bottom:0;background:white}
 @media(max-width:690px){.famDatos,.famFila{grid-template-columns:1fr 1fr}.famDatos label:first-child{grid-column:1/-1}}
-</style></head>
+</style><style>
+#buscarSimple{width:100%;background:white;padding:15px;border-radius:15px}
+#rapido .opcion{padding:18px;border-radius:18px;background:#fff;border:1px solid #dedbea;margin:14px 0;scroll-margin:80px}
+#rapido .marcada{border-color:#7940a9;box-shadow:0 2px 9px #65368816}
+#rapido .linea{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#rapido .linea>div:first-of-type{flex:1 1 280px;min-width:0}
+#rapido h2{font-size:19px;margin:0;overflow-wrap:anywhere}
+#rapido small{display:block;margin:5px 0 10px;color:#696074}
+#rapido button{font-size:14px;padding:10px 14px}
+#rapido button[aria-pressed]{border-radius:22px}
+#rapido button[aria-pressed=true]{background:#f2e8ff;border-color:#7033a4;color:#522080}
+#rapido i{display:inline-block;width:15px;height:15px;border-radius:50%;border:1px solid #0002;margin-right:7px;vertical-align:middle}
+#rapido .decision{background:#f7f2ff;border-radius:14px;padding:12px;margin-top:14px}
+#rapido .decision strong{margin-right:auto}
+#rapido .precios{margin-top:14px;border-top:1px solid #eee;padding-top:12px}
+#rapido label{margin:0;font-size:15px}
+#rapido input{display:inline-block;width:118px;padding:10px}
+#rapido canvas,#rapido img{width:86px;height:86px;object-fit:contain}
+#alternarVista{font-size:13px;border:none;background:transparent}
+</style>
+</head>
 <body>
 <script>
 const respaldoFotos=new URLSearchParams(location.search).get('respaldo')==='1'
@@ -229,6 +249,13 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
   <!-- ============================ PASO 1 · PRODUCTOS ============================ -->
   <section id="paso1">
     <h1>¿Qué vamos a publicar, Vero?</h1>
+    <div id="entradaSimple">
+      <p>Elige todos los colores juntos o toca solo los que quieras.</p>
+      <input id="buscarSimple" type="search" aria-label="Buscar producto o clave" placeholder="Buscar producto o clave" autocomplete="off">
+    </div>
+    <div id="rapido"></div>
+    <button class="sec" type="button" id="alternarVista">Opciones avanzadas</button>
+    <div id="avanzado" hidden>
     <p class="nota">Elige hasta 10 publicaciones entre productos y familias. Confirma los precios en tu sistema antes de publicar.</p>
     <div class="modos">
       <button type="button" class="sec" data-modo="0">✦ Sugerencias de hoy</button>
@@ -249,8 +276,9 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
       </table>
       <p class="nota" id="nota_datos"></p>
     </div>
+    </div>
     <div class="pie-paso">
-      <span id="sel_txt">0 de 10 seleccionadas</span>
+      <span role="status" id="sel_txt">0 de 10 seleccionadas</span>
       <button type="button" id="ir_fotos">Continuar →</button>
     </div>
   </section>

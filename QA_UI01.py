@@ -105,6 +105,7 @@ def probar(puerto, temporal):
         pagina.on('pageerror', lambda e: errores.append(str(e)[:300]))
         pagina.on('dialog', lambda d: d.accept())
         pagina.goto(base)
+        pagina.click('#alternarVista')
         pagina.wait_for_timeout(900)
 
         # ---------------------------------------------------------- paso 1

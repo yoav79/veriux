@@ -1,5 +1,11 @@
 # Familias en Veriux
 
+En Productos busca por nombre o clave. Pulsa **Elegir todos juntos** o marca los colores que quieras y elige **Juntos** o **Por separado**. Escribe el precio común o usa **Cambiar por color**. Verifica la presentación y pulsa **Continuar**. Los precios de la tanda no se guardan en el catálogo.
+
+### Opciones avanzadas
+
+Abre **Opciones avanzadas** para gestionar familias personalizadas.
+
 En Productos, usa **Ver familia** junto a una clave, o abre **Familias** y expande una sugerencia o una selección guardada. También puedes marcar dos o más productos individuales y aceptar una propuesta de agrupación. Si no aparece una coincidencia, usa **Crear familia con mi selección** o **Nueva familia** y busca claves.
 
 - Comprueba que las presentaciones sean compatibles. Marca colores, corrige etiquetas y usa Subgrupo para separar puntas, tamaños u otras variantes. Si la descripción de una clave guardada cambió, hay que revisarla y volver a marcarla.

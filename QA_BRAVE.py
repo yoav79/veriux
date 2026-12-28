@@ -48,6 +48,7 @@ def prueba():
                 errores = []
                 p.on("pageerror", lambda e: errores.append(str(e)))
                 p.goto(base)
+                p.click('#alternarVista')
                 p.evaluate("""()=>{for(let k=0;k<10;k++){
                   productos[k][1]='Artículo de prueba '+k
                   ventana.alternarProducto(productos[k][0],true)
@@ -66,6 +67,7 @@ def prueba():
                 p.wait_for_selector('#paso3')
                 assert p.evaluate('ventana.estado.items.every(i=>i.photo&&!i.confirmed)')
                 p.reload()
+                p.click('#alternarVista')
                 p.evaluate('ventana.alternarProducto(productos[0][0],true)')
                 p.wait_for_function('!!ventana.estado.items[0].photo')
                 p.click('#ir_fotos')
