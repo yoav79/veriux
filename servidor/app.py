@@ -23,6 +23,7 @@ from . import biblioteca
 from . import ext
 from . import lote
 from . import brave
+from . import entrega
 
 RAIZ = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
@@ -785,8 +786,14 @@ async def ext_lote_captura(lote_id: str, request: Request):
 
 
 app.include_router(brave.router)
+app.include_router(entrega.router)
 
 
 @app.get("/fotografias.js")
 async def fotografias_js():
     return FileResponse(RAIZ / "fotografias.js", media_type="application/javascript")
+
+
+@app.get("/revision.js")
+async def revision_js():
+    return FileResponse(RAIZ / "revision.js", media_type="application/javascript")

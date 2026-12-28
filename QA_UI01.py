@@ -220,39 +220,37 @@ def probar(puerto, temporal):
         check('15 La galería muestra una tarjeta por publicación',
               pagina.locator('#rev_galeria .pub').count() == 4)
 
-        # plantillas: A y B en individuales, C en el grupo
-        pagina.locator('#rev_galeria .pub').nth(0).locator('.plantilla').select_option('A')
-        pagina.wait_for_timeout(200)
-        pagina.locator('#rev_galeria .pub').nth(1).locator('.plantilla').select_option('B')
-        pagina.wait_for_timeout(200)
-
-        # agrupación de las dos claves del mismo producto
+        for indice, tipo in enumerate(('A', 'B')):
+            pagina.locator('#rev_galeria .pub').nth(indice).click()
+            pagina.locator('#ventana3 .plantilla').select_option(tipo)
+            pagina.click('#cerrar3')
         for indice in (2, 3):
-            pagina.locator('#rev_galeria .pub').nth(indice).locator('.marcar').check()
-        pagina.wait_for_timeout(200)
-        pagina.click('#agrupar')
-        pagina.wait_for_timeout(600)
+            pagina.locator('#rev_galeria .pub').nth(indice).click()
+            pagina.click('#ventana3 summary')
+            pagina.locator('.marcar').check()
+            pagina.click('#cerrar3' if indice == 2 else '#agrupar')
         check('16 Las claves del mismo producto se agrupan en un estado',
-              pagina.locator('#rev_galeria .pub').count() == 3,
-              'tarjetas=%d' % pagina.locator('#rev_galeria .pub').count())
-        grupo = pagina.locator('#rev_galeria .pub').nth(2)
+              pagina.locator('#rev_galeria .pub').count() == 3)
+        pagina.locator('#rev_galeria .pub').nth(2).click()
+        pagina.click('#ventana3 summary')
         check('17 El grupo usa la plantilla C y lista sus dos claves',
-              grupo.locator('.plantilla').input_value() == 'C'
-              and 'AZ 002' in grupo.inner_text() and 'AZ 003' in grupo.inner_text())
-
-        pagina.click('#confirmar_todas')
-        pagina.wait_for_timeout(400)
+              pagina.locator('#ventana3 select').input_value() == 'C'
+              and all(k in pagina.inner_text('#ventana3') for k in ['AZ 002', 'AZ 003']))
+        pagina.click('#cerrar3')
+        pagina.click('#exportar')
+        pagina.check('#confirmar_todas')
         check('18 Confirmar todas deja las publicaciones listas',
-              pagina.locator('#rev_galeria .pub .estado.LISTA').count() == 3)
-        check('19 Exportar todo se habilita cuando todas están listas',
-              pagina.locator('#exportar').is_enabled())
-
-        # tres publicaciones de muestra, una por plantilla
+              pagina.evaluate("ventana.estado.items.every(i=>ventana.estadoDe(i)==='LISTA')"))
+        check('19 La descarga se habilita tras confirmar',
+              pagina.get_by_text('Descargar archivo ZIP').is_enabled())
+        pagina.click('#cerrar3')
         muestras = []
         for indice, etiqueta in enumerate(('A', 'B', 'C')):
-            tarjeta = pagina.locator('#rev_galeria .pub').nth(indice)
+            pagina.locator('#rev_galeria .pub').nth(indice).click()
+            pagina.click('#ventana3 summary')
             with pagina.expect_download(timeout=15000) as descarga:
-                tarjeta.locator('button[data-acc="descargar"]').click()
+                pagina.click('#png3')
+            pagina.click('#cerrar3')
             ruta = SALIDA / ('muestra_%s.png' % etiqueta)
             descarga.value.save_as(str(ruta))
             muestras.append(ruta)
@@ -265,13 +263,11 @@ def probar(puerto, temporal):
         pagina.screenshot(path=str(SALIDA / 'paso3_revision.png'), full_page=True)
 
         # vista de una por una
-        pagina.click('#m_individual')
-        pagina.wait_for_timeout(400)
-        check('22 El modo individual muestra una publicación a la vez',
-              pagina.locator('#rev_galeria .pub').count() == 1
-              and pagina.locator('#rev_galeria').evaluate('e=>e.className').find('individual') >= 0)
-        pagina.click('#m_galeria')
-        pagina.wait_for_timeout(300)
+        pagina.locator('#rev_galeria .pub').first.click()
+        pagina.keyboard.press('ArrowRight')
+        check('22 Ampliar y pasar a la segunda publicación',
+              pagina.locator('#ventana3 canvas').count() == 1 and '2 de 3' in pagina.inner_text('#cab3'))
+        pagina.click('#cerrar3')
 
         check('23 Sin errores de consola en el recorrido',
               not errores, str(errores[:3]))

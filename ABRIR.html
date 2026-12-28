@@ -139,6 +139,32 @@ dialog .vista{max-width:245px}
 .opciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:10px;margin-top:15px}
 .opciones img{height:118px}
 #paso2 .pie-paso{position:sticky;bottom:0;background:#faf8ff;padding:12px}
+</style><style>
+body:has(#paso3:not([hidden])) #editor :is(.ayuda,.acciones,#editor_nota,#nota_editor,#pv,label:has(#sku)){display:none}
+#paso3{max-width:980px;margin:auto}
+#paso3 .fila3{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#paso3 h1,#paso3 h2{margin:0;overflow-wrap:anywhere}
+#paso3 small{color:#63338c;font-weight:600}
+#paso3 .nota{margin:5px 0 16px}
+#paso3 .pub{padding:6px;display:block;text-align:left;color:#4b395a;font-weight:600;font-size:13px;line-height:1.5}
+#paso3 .pub:hover,#paso3 .pub:focus-visible{border-color:#7630a4;box-shadow:0 3px 12px #43188019}
+#paso3 .pub span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0 4px 2px}
+#paso3 .pub span:before{content:"↗";float:right;color:#7832a0;margin-left:5px}
+#paso3 .invalida{border-color:#c27b19;color:#884609}
+#paso3 .pie-paso{bottom:0;padding:14px;margin-top:16px}
+#ventana3{width:min(460px,96vw);padding:20px;max-height:94dvh}
+#ventana3 h2{font-size:18px}
+#ventana3 button,#ventana3 select{font-size:14px;padding:10px 12px}
+#ventana3 .gran3{display:block;margin:12px auto;width:min(100%,33vh);border-radius:12px}
+#ventana3 select{width:auto;margin:0}
+#ventana3 summary{margin:12px 0;color:#61308c;cursor:pointer}
+#ventana3 .op3{display:block;width:100%;margin:10px 0}
+#ventana3 a.op3{background:#622b90;color:white;text-align:center;text-decoration:none;padding:12px;border-radius:10px}
+#ventana3 input[type=checkbox]{width:auto}
+#ventana3 img{display:block;width:min(260px,100%);margin:auto}
+#mensaje3{color:#693e84;overflow-wrap:anywhere}
+#mensaje3:empty{display:none}
+@media(max-width:700px){#paso3 small{display:none}#paso3 .pie-paso{gap:5px;padding:7px}#paso3 .pie-paso button{font-size:12px;padding:9px 7px}#paso3 .acciones{gap:5px}#ventana3 .fila3{flex-wrap:wrap}}
 </style></head>
 <body>
 <header>
@@ -201,24 +227,22 @@ dialog .vista{max-width:245px}
 
   <!-- ============================ PASO 3 · REVISIÓN ============================ -->
   <section id="paso3" hidden>
-    <h1>Revisa tus publicaciones</h1>
-    <p class="nota">Comprueba precios, claves y presentaciones antes de exportar.</p>
-    <div class="campo">
-      <div class="acciones">
-        <b id="rev_resumen">0 publicaciones · 0 claves</b>
-        <button type="button" class="sec" id="m_galeria">Galería</button>
-        <button type="button" class="sec" id="m_individual">Una por una</button>
-        <button type="button" class="sec" id="confirmar_todas">Confirmar todas</button>
-        <button type="button" class="sec" id="agrupar">Agrupar claves marcadas</button>
-        <button type="button" id="exportar">Exportar todo</button>
-      </div>
-      <p class="nota" id="rev_nota"></p>
-    </div>
+    <div class="fila3"><h1 id="titulo3"></h1><small>Diseños automáticos · A / B / C</small></div>
+    <p class="nota">Abre una publicación para ampliarla, editarla o cambiar el diseño.</p>
+    <button class="sec" id="detener3" hidden>Desactivar enlace móvil</button>
     <div class="galeria" id="rev_galeria"></div>
     <div class="pie-paso">
-      <button type="button" class="sec" id="volver_fotos">← Fotografías</button>
-      <span class="nota">Los cambios de la bandeja se conservan mientras esta página esté abierta.</span>
+      <button class="sec" id="volver_fotos">← Fotografías</button>
+      <div class="acciones">
+        <button class="sec" id="exportar">Descargar todas</button>
+        <button id="movil3">Enviar al celular</button>
+      </div>
     </div>
+    <dialog id="ventana3" aria-labelledby="cab3">
+      <div class="fila3"><h2 id="cab3"></h2><button class="sec" id="cerrar3" aria-label="Cerrar">×</button></div>
+      <div id="contenido3"></div>
+      <p id="mensaje3" role="status"></p>
+    </dialog>
   </section>
 
   <!-- ============================ EDITOR (se reutiliza) ============================ -->
@@ -369,14 +393,13 @@ const nuevoItem=(key,nombre)=>({id:0,key,origName:nombre,name:nombre,price:'',un
   photo:null,confirmed:false,borrador:false,tocado:false,tok:0,
   plantilla:'',plantillaManual:false,variantes:[{clave:key,color:colorDe(nombre),hex:''}],marcado:false})
 
-/* Plantillas: en las publicaciones individuales se alternan A y B; en las
+/* Plantillas: en las publicaciones individuales se alternan A, B y C; en las
    agrupadas, C. La elección manual del usuario manda siempre. */
 function repartirPlantillas(){
   let alterna=0
   estado.items.forEach(it=>{
-    if(it.plantillaManual)return
-    if(it.variantes.length>1){it.plantilla='C';return}
-    it.plantilla=(alterna++%2===0)?'A':'B'
+    const tipo=it.variantes.length>1?'C':'ABC'[alterna++%3]
+    if(!it.plantillaManual)it.plantilla=tipo
   })
 }
 
@@ -751,119 +774,7 @@ function renderPaso2(){
   }
 }
 /* ---- paso 3: revisión ---- */
-function renderPaso3(){
-  const items=estado.items
-  const claves=items.reduce((n,i)=>n+(i.variantes&&i.variantes.length?i.variantes.length:1),0)
-  const revisadas=items.filter(i=>estadoDe(i)==='LISTA').length
-  el('rev_resumen').textContent=items.length+' publicaciones · '+claves+' claves · '+revisadas+' de '+items.length+' revisadas'
-  const listas=items.length&&items.every(i=>estadoDe(i)==='LISTA')
-  el('exportar').disabled=!listas
-  const notas=[]
-  if(!items.length)notas.push('No hay publicaciones todavía.')
-  else if(!listas)notas.push('Exportar todo se habilita cuando todas estén listas.')
-  if(claves>10)notas.push('Máximo de diez claves por tanda de búsqueda: las búsquedas van por tandas de 10 sin descartar datos.')
-  if(items.some(i=>i.variantes&&i.variantes.length>5))notas.push('Un estado con más de cinco colores se divide en dos.')
-  if(items.some(i=>i.variantes&&i.variantes.length>1&&i.variantes.some(v=>!v.color)))
-    notas.push('Falta el color de una variante: escríbelo antes de exportar.')
-  el('rev_nota').textContent=notas.join(' ')
-  const gal=el('rev_galeria')
-  gal.innerHTML=''
-  gal.className='galeria'+(estado.individual?' individual':'')
-  if(!items.length){
-    gal.innerHTML='<p class="vacio">No hay publicaciones para revisar.</p>'
-    return
-  }
-  const lista=estado.individual?[items[estado.indice%items.length]]:items
-  lista.forEach(it=>gal.appendChild(publicacion(it)))
-  if(estado.individual){
-    const nav=document.createElement('div')
-    nav.className='acciones'
-    nav.innerHTML='<button type="button" class="sec" id="anterior">← Anterior</button>'+
-      '<button type="button" class="sec" id="siguiente">Siguiente →</button>'
-    gal.appendChild(nav)
-    nav.querySelector('#anterior').onclick=()=>{estado.indice=(estado.indice-1+items.length)%items.length;renderPaso3()}
-    nav.querySelector('#siguiente').onclick=()=>{estado.indice=(estado.indice+1)%items.length;renderPaso3()}
-  }
-}
-function publicacion(it){
-  const art=document.createElement('article')
-  art.className='pub'
-  art.dataset.id=it.id
-  const cv=document.createElement('canvas')
-  cv.width=270
-  cv.height=480
-  cv.className='pub-canva'
-  art.appendChild(cv)
-  const div=document.createElement('div')
-  div.innerHTML='<div><span class="clave"></span><span class="estado"></span></div>'+
-    '<div class="nombre"></div><div class="claves"></div>'+
-    '<label>Plantilla<select class="plantilla"><option value="A">A · blanca</option>'+
-    '<option value="B">B · morado y amarillo</option><option value="C">C · variantes con círculos</option></select></label>'+
-    '<details><summary>Colores y claves</summary></details>'+
-    '<div class="acciones"></div>'+
-    '<div class="acciones"><label style="margin:0"><input type="checkbox" class="confirmar"> Confirmar</label>'+
-    '<label style="margin:0"><input type="checkbox" class="marcar"> Marcar para agrupar</label></div>'+
-    '<p class="nota falt"></p>'
-  art.appendChild(div)
-  div.querySelector('.clave').textContent=it.key
-  const es=estadoDe(it)
-  const badge=div.querySelector('.estado')
-  badge.className='estado '+es
-  badge.textContent=es
-  div.querySelector('.nombre').textContent=it.name||it.origName
-  const claves=div.querySelector('.claves')
-  claves.textContent=(it.variantes&&it.variantes.length>1)?
-    (it.variantes.length+' claves: '+it.variantes.map(v=>v.clave).join(', ')):''
-  const sel=div.querySelector('.plantilla')
-  sel.value=it.plantilla||'A'
-  sel.onchange=()=>{it.plantilla=sel.value;it.plantillaManual=true;cambioComercial(it)}
-  for(const v of it.variantes){
-    const label=document.createElement('label')
-    label.textContent=v.clave
-    const row=document.createElement('div')
-    row.className='tinta'
-    const color=document.createElement('input'),sw=document.createElement('input')
-    color.value=v.color||''
-    color.placeholder='Nombre del color'
-    color.maxLength=40
-    sw.type='color'
-    sw.title='Elegir tono'
-    sw.value=v.hex||tonos[normalizar(v.color).toUpperCase()]||'#ffffff'
-    color.onchange=()=>{v.color=color.value.trim();v.hex='';cambioComercial(it)}
-    sw.onchange=()=>{v.hex=sw.value;cambioComercial(it)}
-    row.append(color,sw);label.append(row);div.querySelector('details').append(label)
-  }
-  cv.onclick=()=>{estado.individual=true;estado.indice=indiceDe(it);renderPaso3()}
-  const conf=div.querySelector('.confirmar')
-  conf.checked=!!it.confirmed
-  conf.onchange=()=>{it.confirmed=conf.checked;it.tocado=true;renderPaso3()}
-  const mar=div.querySelector('.marcar')
-  mar.checked=!!it.marcado
-  mar.onchange=()=>{it.marcado=mar.checked}
-  const acc=div.querySelector('.acciones')
-  const boton=(txt,accion,clase)=>{
-    const b=document.createElement('button')
-    b.type='button'
-    b.textContent=txt
-    b.className=clase||'sec'
-    b.dataset.acc=accion
-    acc.appendChild(b)
-    return b
-  }
-  cv.title='Ampliar'
-  boton('Editar','editar')
-  boton('PNG','descargar','').disabled=es!=='LISTA'
-  if(it.variantes&&it.variantes.length>5)boton('Dividir en dos','dividir')
-  const fa=div.querySelector('.falt')
-  const f=faltantes(it)
-  fa.textContent=es==='LISTA'?'Lista para exportar.':'Falta: '+f.join(', ')
-  const ctx=cv.getContext('2d')
-  ctx.setTransform(1,0,0,1,0,0)
-  ctx.clearRect(0,0,270,480)
-  const dibujable=dibujarReyes(ctx,it,270,480,logo)
-  if(!dibujable&&!it.photo)fa.textContent='Falta fotografía.'
-  return art
-}
+function renderPaso3(){window.revision?.pintar()}
 /* ---- bandeja ---- */
 function tarjeta(it,idx){
   const art=document.createElement('article')
@@ -1141,16 +1052,6 @@ function confirmarTodas(){
   render()
   msg('Publicaciones completas confirmadas.')
 }
-function exportarTodo(){
-  const items=estado.items
-  if(!items.length){msg('No hay publicaciones para exportar.');return}
-  const incompletas=items.filter(i=>estadoDe(i)!=='LISTA')
-  if(incompletas.length){
-    msg('Faltan datos en '+incompletas.length+' publicación(es): no se exporta nada incompleto.')
-    return
-  }
-  items.forEach((it,i)=>setTimeout(()=>descargar(it),(i+1)*350))
-}
 function agruparMarcadas(){
   const marcadas=estado.items.filter(i=>i.marcado)
   if(marcadas.length<2){msg('Marca al menos dos claves del mismo producto para agruparlas.');return}
@@ -1295,25 +1196,6 @@ el('ir_fotos').onclick=()=>{
 el('volver_productos').onclick=()=>irA(0)
 el('ir_revision').onclick=()=>irA(2)
 el('volver_fotos').onclick=()=>irA(1)
-el('m_galeria').onclick=()=>{estado.individual=false;renderPaso3()}
-el('m_individual').onclick=()=>{estado.individual=true;estado.indice=0;renderPaso3()}
-el('confirmar_todas').onclick=confirmarTodas
-el('exportar').onclick=exportarTodo
-el('agrupar').onclick=agruparMarcadas
-el('rev_galeria').onclick=e=>{
-  const art=e.target.closest('.pub')
-  if(!art)return
-  const id=Number(art.dataset.id)
-  const it=estado.items.find(x=>x.id===id)
-  if(!it)return
-  const b=e.target.closest('button[data-acc]')
-  if(!b)return
-  const acc=b.dataset.acc
-  if(acc==='ampliar'){estado.individual=true;estado.indice=indiceDe(it);renderPaso3()}
-  else if(acc==='editar'){seleccionar(it)}
-  else if(acc==='descargar')descargar(it)
-  else if(acc==='dividir')dividirGrupo(it)
-}
 document.addEventListener('paste',e=>{
   if(estado.paso!==1||el('modal').open||el('elegir').open)return
   if(e.target&&e.target.closest&&e.target.closest('#panel_buscador,input,textarea'))return
@@ -1340,6 +1222,7 @@ irA(0)
 window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceDe,MAX,irA,
   alternarProducto,precioFila,descargar,pendientes,normalizar}
 </script>
+<script src="revision.js"></script>
 <script src="fotografias.js"></script>
 <script src="buscador.js"></script>
 </body>
