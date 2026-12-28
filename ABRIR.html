@@ -82,10 +82,53 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--purple)}
 .seccion-cab{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .fuera{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
 </style>
+<style>
+[hidden]{display:none!important}
+body{background:#f5f5f9;color:#262339;font:14px/1.4 system-ui;margin:0;padding:0}
+header,main{max-width:none;margin:0 auto}header{display:flex;align-items:center;justify-content:space-between;padding:14px 5%;background:white;border-bottom:1px solid #e7e5ee}
+header .indicadores,.ayuda,#nota_editor,#editor_nota{display:none}
+.marca{display:flex;align-items:center;gap:10px}.marca b{font-size:25px;color:#562886;letter-spacing:-1px}.marca small{text-transform:uppercase;letter-spacing:1.5px;font-size:11px}
+main{max-width:1170px;padding:18px 28px 42px;display:block}
+#pasos{display:flex;justify-content:center;gap:10px;margin:0 0 22px}
+button,button.sec,#pasos button{font:600 13px system-ui;cursor:pointer;padding:11px 16px;border:1px solid #e1dbec;border-radius:11px;transition:background .15s}
+button,#pasos .go{background:#69369d;color:white}button.sec,#pasos button:not(.go){background:white;color:#57396f}
+button.sec:hover,.modos button.on,#pasos button:not(.go):hover{background:#f1eafa;color:#67319a;border-color:#844eb3}button:disabled{cursor:default;opacity:.48}
+h1{font-size:27px;letter-spacing:-.8px;margin:0 0 4px}p.nota{color:#676179;margin:5px 0 14px;font-size:14px}
+.campo,.pie-paso,.pub{border:1px solid #e7e5ee;border-radius:17px;background:white;padding:17px;margin:12px 0;box-shadow:0 4px 9px #35215104}
+.modos{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0}
+.modos button,.modos span.nota{display:block;background:white;border-radius:14px;padding:16px;font-size:15px;text-align:left}
+.modos b{font-size:24px;color:#69369d;margin-right:8px}
+.tabla-caja{max-height:max(300px,calc(100dvh - 415px));overflow:auto;padding:0 18px 10px}
+.tabla-caja>label{position:sticky;top:0;background:white;z-index:2;display:block;font-size:0;margin:0;padding:12px 0}
+#q{font-size:14px;padding:11px}thead{position:sticky;top:63px;z-index:1;background:#f6f5fa}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#706881}td,th{padding:8px;border-color:#efedf4}
+#tbody tr:has(:checked){background:#faf8fe}#tbody td{font-size:13px}#tbody .precio{width:100px;padding:7px}
+input[type=checkbox]{accent-color:#69369d;width:17px;height:17px}input:not([type=checkbox]),select{border-radius:9px;border:1px solid #dedbe7;min-width:0}
+.ok,.falta{background:#e3f5eb;color:#20774f;padding:4px 8px;border-radius:7px;font-size:12px}.falta{background:#fff1dc;color:#98520c}
+.pie-paso{display:flex;position:sticky;bottom:6px;z-index:2;justify-content:space-between;align-items:center;padding:12px 17px}
+.split{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+#foto_actual{padding:22px}#foto_lista{max-height:50vh;overflow:auto}.foto-item{text-align:left;color:#39274e;background:white;width:100%;margin:3px 0}.foto-item.on{background:#f4eafa}
+.foto-real{display:grid;place-items:center;min-height:172px;background:#faf9fc;border-radius:15px;margin:14px 0;border:2px dashed #e6dcef;color:#715a86}
+.foto-real canvas{width:100%;height:210px;object-fit:contain}
+#rev_galeria{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+#rev_galeria.individual{grid-template-columns:minmax(0,350px);justify-content:center}
+.pub{min-width:0;padding:9px;margin:0;overflow-wrap:anywhere}.pub canvas{width:100%;border-radius:10px;cursor:zoom-in}
+.pub button,.pub select{font-size:12px;padding:7px}.pub label,.pub .falt{font-size:12px}.pub .estado,.pub .nombre{display:none}
+.pub details{margin:6px 0}.pub summary{cursor:pointer;color:#643590;font-size:12px;font-weight:600;padding:5px 0}
+.pub .tinta{display:flex;gap:4px;align-items:center}.pub input[type=color]{width:40px;padding:2px;height:32px}
+.pub .acciones{gap:5px}.pub .acciones label{display:flex;align-items:center;gap:4px}
+dialog{width:min(925px,96vw);max-height:91vh;border:0;border-radius:20px;color:inherit;padding:18px}
+dialog::backdrop{background:#22173588;backdrop-filter:blur(3px)}
+dialog .campo{border:none;padding:4px;box-shadow:none}
+dialog .vista{max-width:245px}
+#aviso{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);max-width:90vw;z-index:5;background:#372146;color:white;padding:13px 18px;border-radius:14px;pointer-events:none}
+#aviso:empty{display:none}
+@media(max-width:760px){main{padding:14px}.split{grid-template-columns:1fr}#foto_lista{max-height:155px}#rev_galeria{grid-template-columns:repeat(2,minmax(0,1fr))}.modos button,.modos span.nota,#pasos button,header button.sec{font-size:12px;padding:8px}.modos{gap:5px}.marca small{display:none}.tabla-caja{padding:0 5px}.pie-paso{flex-wrap:wrap}.pub{padding:5px}}
+</style>
 </head>
 <body>
 <header>
-  <div class="marca"><b>Veriux</b><small>Papelera Reyes</small><span class="nota">· piloto local · Vero</span></div>
+  <div class="marca"><b>Veriux</b><small>Papelera Reyes</small></div>
   <div class="indicadores">
     <div class="indicador"><span>Publicaciones preparadas</span><b id="i_prep">0</b></div>
     <div class="indicador"><span>Claves en la bandeja</span><b id="i_claves">0</b></div>
@@ -93,18 +136,19 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--purple)}
     <div class="indicador"><span>Publicaciones pendientes</span><b id="i_pend">0</b></div>
     <div class="indicador"><span>Espacios disponibles</span><b id="i_espacios">10</b></div>
   </div>
-</header>
+<div class="acciones"><button class="sec" id="verBib">Biblioteca</button><button class="sec" id="verBandeja">Bandeja · <span id="numero">0</span></button></div></header>
+<div id="aviso" role="status"></div><dialog id="modal"><button class="sec" id="cerrar">Listo · Volver</button></dialog>
 <main>
   <nav class="pasos" id="pasos"></nav>
 
   <!-- ============================ PASO 1 · PRODUCTOS ============================ -->
   <section id="paso1">
     <h1>¿Qué vamos a publicar, Vero?</h1>
-    <p class="nota">Elige hasta 10 publicaciones y confirma el precio en tu sistema.</p>
+    <p class="nota">Elige hasta 10 claves. Confirma los precios en tu sistema antes de publicar.</p>
     <div class="modos">
       <button type="button" class="sec" data-modo="0">✦ Sugerencias de hoy</button>
       <button type="button" class="sec" data-modo="1">Elegir del catálogo</button>
-      <button type="button" class="sec" data-modo="2">Importar Excel</button>
+      <button type="button" class="sec" data-modo="2" title="Disponible próximamente">Excel · Próximamente</button>
     </div>
     <div class="campo tabla-caja">
       <label>Buscar por nombre o clave
@@ -125,7 +169,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--purple)}
   <!-- ============================ PASO 2 · FOTOGRAFÍAS ============================ -->
   <section id="paso2" hidden>
     <h1>Completa las fotografías</h1>
-    <p class="nota">Recuperamos las fotos disponibles en tu biblioteca. Solo se muestra la publicación pendiente actual.</p>
+    <p class="nota">Elige una foto para cada producto. Puedes pegarla aquí con Ctrl + V.</p>
     <div class="modos" id="foto_resumen"></div>
     <div class="split">
       <div class="campo" id="foto_lista"></div>
@@ -155,7 +199,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--purple)}
     <div class="galeria" id="rev_galeria"></div>
     <div class="pie-paso">
       <button type="button" class="sec" id="volver_fotos">← Fotografías</button>
-      <span class="nota">QR y descarga de carpeta: próximos, todavía no hay función.</span>
+      <span class="nota">Los cambios de la bandeja se conservan mientras esta página esté abierta.</span>
     </div>
   </section>
 
@@ -305,7 +349,7 @@ const estado={items:[],editingId:null,draft:null,nextId:1,paso:0,modo:0,individu
 
 const nuevoItem=(key,nombre)=>({id:0,key,origName:nombre,name:nombre,price:'',unit:'',
   photo:null,confirmed:false,borrador:false,tocado:false,tok:0,
-  plantilla:'',plantillaManual:false,variantes:[{clave:key,color:'',hex:''}],marcado:false})
+  plantilla:'',plantillaManual:false,variantes:[{clave:key,color:colorDe(nombre),hex:''}],marcado:false})
 
 /* Plantillas: en las publicaciones individuales se alternan A y B; en las
    agrupadas, C. La elección manual del usuario manda siempre. */
@@ -338,14 +382,14 @@ function faltantes(it){
 /* Memoria de fotografías: se libera la imagen cuando la publicación se
    borra o cuando se abandona la publicación en preparación. */
 function liberarFoto(it){
-  const p=it&&it.photo
-  if(!p)return
-  if(p.src instanceof HTMLImageElement)p.src=''
+  if(!it)return
+  it.fotosGrupo=null
   it.photo=null
 }
 /* Color y clave por variante: el color sale del catálogo, nunca inventado. */
 const COLORES=['AMARILLO','NARANJA','ROSA','ROJO','NEGRO','AZUL','VERDE','TRANSPARENTE',
   'MORADO','LILA','BLANCO','GRIS','VIOLETA','BEIGE']
+const tonos={AMARILLO:'#ffdf00',NARANJA:'#ff8400',ROSA:'#f8549e',ROJO:'#d72238',NEGRO:'#16141e',AZUL:'#165cca',VERDE:'#199962',BLANCO:'#ffffff',GRIS:'#9aa0a6',MORADO:'#632479',LILA:'#c6a2ea',VIOLETA:'#953de5',BEIGE:'#efdcbc'}
 function colorDe(nombre){
   const n=String(nombre||'').toUpperCase()
   return COLORES.find(c=>n.includes(c))||''
@@ -387,7 +431,15 @@ function dibujarReyes(ctx,d,W,H,logoImg){
   ctx.setTransform(W/1080,0,0,H/1920,0,0);ctx.textAlign='center';ctx.textBaseline='middle'
   rect(0,0,1080,1920,0,B?'#5a087c':C?'#fffaf4':white)
   if(C){rect(-160,-150,550,270,130,'#e8d4f7');rect(640,1820,620,290,120,'#ebdafa')}
-  if(B){rect(0,1410,1080,520,0,y);rect(-130,1320,1340,280,140,y)}
+  if(B){
+    ctx.beginPath()
+    ctx.moveTo(0,1360)
+    ctx.quadraticCurveTo(540,1235,1080,1360)
+    ctx.lineTo(1080,1920)
+    ctx.lineTo(0,1920)
+    ctx.fillStyle=y
+    ctx.fill()
+  }
   rect(303,92,474,218,48,white)
   if(logoImg&&logoImg.naturalWidth)ctx.drawImage(logoImg,290,420,920,500,347,96,386,210)
   label(d.name||'Producto',444,112,984,ink,2,48)
@@ -395,14 +447,24 @@ function dibujarReyes(ctx,d,W,H,logoImg){
   const count=Math.min(v.length,5),bottom=1300-count*64
   const p=d.photo
   if(p&&p.src&&p.w>0&&p.h>0){
-    const k=Math.min(976/p.w,(bottom-621)/p.h)
-    ctx.drawImage(p.src,540-p.w*k/2,(bottom+600)/2-p.h*k/2,p.w*k,p.h*k)
+    const photos=d.fotosGrupo?.length?d.fotosGrupo:[p]
+    const y1=604,h=bottom-y1-22
+    rect(42,y1,996,h,42,white)
+    const cell=962/photos.length
+    photos.forEach((img,j)=>{
+      const k=Math.min((cell-12)/img.w,(h-30)/img.h)
+      ctx.drawImage(img.src,59+cell*(j+.5)-img.w*k/2,y1+(h-img.h*k)/2,img.w*k,img.h*k)
+    })
   }else{ok=false;label('Falta fotografía',860,48,920,ink)}
   if(v.length>5)label('Divide las variantes en dos estados',1130,44,980,ink)
   else v.forEach((a,i)=>{
     const cy=bottom+64*i+27
     label([a.color,a.clave].filter(Boolean).join(' · '),cy,52,826,ink)
-    if(/^#[0-9a-f]{6}$/i.test(a.hex||'')){rect(68,cy-22,44,44,22,'#a09aa9');rect(71,cy-19,38,38,19,a.hex)}
+    const sw=a.hex||tonos[normalizar(a.color).toUpperCase()]
+    if(sw){
+      const left=Math.max(45,540-ctx.measureText([a.color,a.clave].filter(Boolean).join(' · ')).width/2-70)
+      rect(left,cy-23,46,46,23,'#bdb5c8');rect(left+2,cy-21,42,42,21,sw)
+    }
   })
   if(C)rect(85,1310,910,232,100,y)
   label(+d.price>0?'$'+Number(d.price).toFixed(2):'Precio pendiente',1397,168,900,m)
@@ -466,6 +528,7 @@ async function aplicarFoto(item,file){
     if(item.photo&&!confirm('La publicación '+item.key+' ya tiene una fotografía. ¿Reemplazarla?'))return
     if(item.photo)liberarFoto(item)
     item.photo=p
+    if(estado.paso===1)estado.fotoId=pendientes()[0]?.id||item.id
     item.confirmed=false
     const ok=el('ok');if(ok)ok.checked=false
     render()
@@ -474,7 +537,48 @@ async function aplicarFoto(item,file){
 }
 
 /* ------------------------- renderizado ------------------------- */
-function msg(t){el('msg').textContent=t}
+let avisoTimer
+function msg(t){
+  el('msg').textContent=t
+  el('aviso').textContent=el('modal').open?'':t
+  clearTimeout(avisoTimer)
+  avisoTimer=setTimeout(()=>el('aviso').textContent='',3200)
+}
+function ventanaPanel(id){
+  const modal=el('modal')
+  el('aviso').textContent=''
+  if(modal.open)modal.close()
+  const panel=el(id)
+  for(const p of modal.querySelectorAll('section'))p.hidden=true
+  modal.append(panel)
+  panel.hidden=false
+  modal.showModal()
+  modal.scrollTop=0
+}
+el('modal').addEventListener('close',()=>{
+  if(el('modal').open)return
+  estado.editorAbierto=false
+  el('editor').hidden=true
+  render()
+})
+el('cerrar').onclick=()=>el('modal').close()
+el('verBib').onclick=()=>{ventanaPanel('panel_biblioteca');window.biblioteca?.buscar()}
+el('verBandeja').onclick=()=>ventanaPanel('bandeja')
+for(const id of ['editor','bandeja','panel_biblioteca']){
+  el(id).hidden=true
+  el('modal').append(el(id))
+}
+el('lote_revisar').addEventListener('click',()=>ventanaPanel('panel_biblioteca'))
+el('lote_lista').addEventListener('click',e=>{
+  if(e.target.closest('button')?.textContent.includes('Revisar'))ventanaPanel('panel_biblioteca')
+})
+el('modal').addEventListener('click',e=>{
+  if(e.target.closest('#buscar_una,#bs_ext,#bs_todas,[data-accion="buscar"]'))el('modal').close()
+})
+function mostrarEditor(){
+  ventanaPanel('editor')
+}
+
 function pintarFormulario(){
   const d=actual()
   el('nombre').value=d?d.name:''
@@ -493,7 +597,7 @@ function notaEditor(){
   const n=el('nota_editor')
   if(!d){n.textContent='Elige un producto para empezar.';return}
   if(indiceDe(d)>=0){n.textContent='Esta publicación ya está en la bandeja (posición '+(indiceDe(d)+1)+'). Los cambios se aplican al instante.';return}
-  if(estado.items.length>=MAX){n.textContent='La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.';return}
+  if(clavesBandeja()>=MAX){n.textContent='La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.';return}
   n.textContent='Puedes agregarla a la bandeja. Quedan '+(MAX-estado.items.length)+(MAX-estado.items.length===1?' espacio':' espacios')+'.'
 }
 
@@ -524,13 +628,15 @@ function renderTabla(){
   }
   const filtro=normalizar(el('q').value)
   filas.forEach((tr,key)=>{
-    const it=estado.items.find(i=>i.key===key)
+    const it=estado.items.find(i=>i.variantes.some(v=>v.clave===key))
     tr.hidden=!!(filtro&&!normalizar(tr.textContent).includes(filtro))
     const sel=tr.querySelector('.sel')
     const marcado=!!it
     if(sel.checked!==marcado)sel.checked=marcado
     const precio=tr.querySelector('.precio')
-    precio.disabled=!it
+    precio.disabled=!it||it.key!==key
+    sel.disabled=!!it&&it.key!==key
+    tr.querySelector('.editar').disabled=sel.disabled
     if(document.activeElement!==precio){
       const valor=it?it.price:''
       if(precio.value!==valor)precio.value=valor
@@ -543,10 +649,11 @@ function renderTabla(){
   })
   el('nota_datos').textContent=
     'El catálogo cargado trae clave, nombre y descripción. No incluye existencias ni precios: confirma el precio en tu sistema y la existencia con Vero. La hoja PUBLICAR no tiene importador en esta versión; para cambiarla usa actualizar.py.'
-  el('sel_txt').textContent=estado.items.length+' de '+MAX+' seleccionadas'
+  el('sel_txt').textContent=clavesBandeja()+' de '+MAX+' claves · '+estado.items.length+' publicaciones'
 }
 /* ---- paso 2: fotografías ---- */
 function pendientes(){return estado.items.filter(i=>!i.photo)}
+function escapar(s){const t=document.createElement('span');t.textContent=s;return t.innerHTML}
 function renderPaso2(){
   const items=estado.items
   const conFoto=items.filter(i=>i.photo).length
@@ -555,6 +662,7 @@ function renderPaso2(){
     '<span class="nota"><b>'+items.length+'</b> publicaciones</span>'+
     '<span class="nota"><b>'+conFoto+'</b> con fotografía</span>'+
     '<span class="nota"><b>'+pend.length+'</b> por elegir</span>'
+  if(!items.some(i=>i.id===estado.fotoId))estado.fotoId=(pend[0]||items[0])?.id
   const lista=el('foto_lista')
   lista.innerHTML='<h2>Publicaciones</h2>'
   if(!items.length){lista.innerHTML+='<p class="vacio">No hay publicaciones en la bandeja.</p>'}
@@ -563,7 +671,7 @@ function renderPaso2(){
     b.type='button'
     b.className='foto-item'+(it.id===estado.fotoId?' on':'')
     b.innerHTML='<span class="'+(it.photo?'ok':'falta')+'">'+(it.photo?'✓':'○')+'</span>'+
-      '<span><b>'+it.key+'</b><br><small>'+(it.name||it.origName)+'</small></span>'
+      '<span><b>'+it.key+'</b><br><small>'+escapar(it.name||it.origName)+'</small></span>'
     b.onclick=()=>{estado.fotoId=it.id;renderPaso2()}
     lista.appendChild(b)
   })
@@ -575,16 +683,28 @@ function renderPaso2(){
     return
   }
   estado.fotoId=actualFoto.id
-  caja.innerHTML='<h2>'+ (actualFoto.name||actualFoto.origName) +'</h2>'+
+  caja.innerHTML='<h2></h2>'+
     '<p class="nota">Clave '+actualFoto.key+(actualFoto.photo?' · fotografía lista':' · falta fotografía')+'</p>'+
     '<div class="acciones">'+
-    '<button type="button" id="f_buscar">Buscar en el buscador</button>'+
-    '<button type="button" class="sec" id="f_extension">Búsqueda por extensión</button>'+
-    '<button type="button" class="sec" id="f_subir">Subir o pegar</button>'+
+    '<button type="button" id="f_buscar">Buscar foto</button>'+
+    '<button type="button" class="sec" id="f_extension">Buscar con Chrome</button>'+
+    '<button type="button" class="sec" id="f_subir">Subir fotografía</button>'+
     '<button type="button" class="sec" id="f_biblioteca">Usar la foto aprobada</button>'+
-    '<button type="button" class="sec" id="f_guardar">Guardar en biblioteca para aprobar</button>'+
+    '<button type="button" class="sec" id="f_guardar">Guardar en biblioteca</button>'+
     '</div>'+
-    '<p class="nota">La búsqueda guiada por extensión, el buscador, la subida y el pegado siguen siendo los caminos reales. Nada se toma de forma automática: tú eliges la fotografía.</p>'
+    '<div class="foto-real" id="previewFoto"></div>'
+  caja.querySelector('h2').textContent=actualFoto.name||actualFoto.origName
+  const preview=el('previewFoto')
+  if(actualFoto.photo){
+    const cv=document.createElement('canvas'),p=actualFoto.photo
+    cv.width=p.w;cv.height=p.h
+    cv.getContext('2d').drawImage(p.src,0,0)
+    preview.append(cv)
+  }else preview.textContent='Pega una imagen o selecciona un archivo'
+  el('f_guardar').hidden=!actualFoto.photo||actualFoto.variantes.length>1
+  el('f_guardar').disabled=location.protocol==='file:'
+  el('f_subir').className=''
+  el('f_buscar').className='sec'
   const buscar=caja.querySelector('#f_buscar')
   const extension=caja.querySelector('#f_extension')
   const subir=caja.querySelector('#f_subir')
@@ -601,7 +721,11 @@ function renderPaso2(){
   guardar.onclick=()=>{
     estado.editingId=actualFoto.id
     pintarFormulario()
-    if(window.biblioteca&&window.biblioteca.guardarActual)window.biblioteca.guardarActual()
+    if(window.biblioteca){
+      ventanaPanel('panel_biblioteca')
+      el('bib_clave').value=actualFoto.key
+      el('bib_guardar_actual').click()
+    }
     else msg('La biblioteca necesita el servicio local.')
   }
 }
@@ -654,8 +778,7 @@ function publicacion(it){
     '<div class="nombre"></div><div class="claves"></div>'+
     '<label>Plantilla<select class="plantilla"><option value="A">A · blanca</option>'+
     '<option value="B">B · morado y amarillo</option><option value="C">C · variantes con círculos</option></select></label>'+
-    '<label>Color<input type="text" class="color" maxlength="40" placeholder="opcional"></label>'+
-    '<label>Hex<input type="text" class="hex" maxlength="7" placeholder="#aabbcc"></label>'+
+    '<details><summary>Colores y claves</summary></details>'+
     '<div class="acciones"></div>'+
     '<div class="acciones"><label style="margin:0"><input type="checkbox" class="confirmar"> Confirmar</label>'+
     '<label style="margin:0"><input type="checkbox" class="marcar"> Marcar para agrupar</label></div>'+
@@ -672,14 +795,24 @@ function publicacion(it){
     (it.variantes.length+' claves: '+it.variantes.map(v=>v.clave).join(', ')):''
   const sel=div.querySelector('.plantilla')
   sel.value=it.plantilla||'A'
-  sel.onchange=()=>{it.plantilla=sel.value;it.plantillaManual=true;renderPaso3()}
-  const color=div.querySelector('.color')
-  const hex=div.querySelector('.hex')
-  const v0=(it.variantes&&it.variantes[0])||{}
-  color.value=v0.color||''
-  hex.value=v0.hex||''
-  color.oninput=()=>{if(it.variantes&&it.variantes[0])it.variantes[0].color=color.value;actualizarVariantes(it)}
-  hex.oninput=()=>{if(it.variantes&&it.variantes[0])it.variantes[0].hex=hex.value;actualizarVariantes(it)}
+  sel.onchange=()=>{it.plantilla=sel.value;it.plantillaManual=true;cambioComercial(it)}
+  for(const v of it.variantes){
+    const label=document.createElement('label')
+    label.textContent=v.clave
+    const row=document.createElement('div')
+    row.className='tinta'
+    const color=document.createElement('input'),sw=document.createElement('input')
+    color.value=v.color||''
+    color.placeholder='Nombre del color'
+    color.maxLength=40
+    sw.type='color'
+    sw.title='Elegir tono'
+    sw.value=v.hex||tonos[normalizar(v.color).toUpperCase()]||'#ffffff'
+    color.onchange=()=>{v.color=color.value.trim();v.hex='';cambioComercial(it)}
+    sw.onchange=()=>{v.hex=sw.value;cambioComercial(it)}
+    row.append(color,sw);label.append(row);div.querySelector('details').append(label)
+  }
+  cv.onclick=()=>{estado.individual=true;estado.indice=indiceDe(it);renderPaso3()}
   const conf=div.querySelector('.confirmar')
   conf.checked=!!it.confirmed
   conf.onchange=()=>{it.confirmed=conf.checked;it.tocado=true;renderPaso3()}
@@ -696,9 +829,9 @@ function publicacion(it){
     acc.appendChild(b)
     return b
   }
-  boton('Ampliar','ampliar')
+  cv.title='Ampliar'
   boton('Editar','editar')
-  boton('Descargar PNG','descargar','')
+  boton('PNG','descargar','').disabled=es!=='LISTA'
   if(it.variantes&&it.variantes.length>5)boton('Dividir en dos','dividir')
   const fa=div.querySelector('.falt')
   const f=faltantes(it)
@@ -709,15 +842,6 @@ function publicacion(it){
   const dibujable=dibujarReyes(ctx,it,270,480,logo)
   if(!dibujable&&!it.photo)fa.textContent='Falta fotografía.'
   return art
-}
-function actualizarVariantes(it){
-  const ctx=document.querySelector('.pub[data-id="'+it.id+'"] canvas')
-  if(ctx){
-    const c=ctx.getContext('2d')
-    c.setTransform(1,0,0,1,0,0)
-    c.clearRect(0,0,270,480)
-    dibujarReyes(c,it,270,480,logo)
-  }
 }
 /* ---- bandeja ---- */
 function tarjeta(it,idx){
@@ -781,16 +905,15 @@ function irA(n){
   el('paso1').hidden=n!==0
   el('paso2').hidden=n!==1
   el('paso3').hidden=n!==2
-  el('editor').hidden=n!==0&&!estado.editorAbierto
-  el('bandeja').hidden=n===2
+  el('modal').close()
+  window.scrollTo(0,0)
   const nombres=['Productos','Fotografías','Revisar y enviar']
   el('pasos').innerHTML=nombres.map((s,i)=>'<button type="button" class="'+(i===n?'go':'')+
-    '" data-paso="'+i+'">'+(i+1)+' · '+s+'</button>').join(' ')+
-    (n===2?'<span class="nota">← para volver a productos</span>':'')
+    '" data-paso="'+i+'">'+(i+1)+' · '+s+'</button>').join(' ')
   render()
 }
 function abrirEditor(key){
-  const it=estado.items.find(i=>i.key===key)
+  const it=estado.items.find(i=>i.variantes.some(v=>v.clave===key))
   if(it){estado.editingId=it.id;estado.draft=null}
   else{
     const par=productos.find(p=>p[0]===key)
@@ -802,7 +925,7 @@ function abrirEditor(key){
   el('editor').hidden=false
   pintarFormulario()
   render()
-  el('editor').scrollIntoView({block:'start'})
+  mostrarEditor()
   const sel=actual()
   if(sel&&!sel.photo&&window.biblioteca)window.biblioteca.recuperarPrincipal(sel)
 }
@@ -811,6 +934,7 @@ function abrirEditor(key){
 function render(){
   const items=estado.items
   repartirPlantillas()
+  el('numero').textContent=items.length
   el('i_prep').textContent=items.length
   el('i_claves').textContent=items.reduce((n,i)=>n+(i.variantes?i.variantes.length:1),0)
   el('i_listas').textContent=items.filter(i=>estadoDe(i)==='LISTA').length
@@ -834,7 +958,8 @@ function render(){
   const cont=el('tarjetas')
   cont.innerHTML=''
   items.forEach((it,idx)=>cont.appendChild(tarjeta(it,idx)))
-  el('agregar').disabled=!estado.draft||items.length>=MAX
+  el('agregar').hidden=!estado.draft
+  el('agregar').disabled=!estado.draft||clavesBandeja()>=MAX
   el('descargar').disabled=!(d&&estadoDe(d)==='LISTA')
   el('borrador').disabled=!d
   notaEditor()
@@ -856,10 +981,10 @@ function cambioComercial(d){
   render()
 }
 function alternarProducto(key,on){
-  const it=estado.items.find(i=>i.key===key)
+  const it=estado.items.find(i=>i.variantes.some(v=>v.clave===key))
   if(on){
     if(it)return
-    if(estado.items.length>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');renderTabla();return}
+    if(clavesBandeja()>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');renderTabla();return}
     let nuevo
     if(estado.draft&&estado.draft.key===key){
       nuevo=estado.draft
@@ -903,7 +1028,7 @@ function cambiarClave(i){
   estado.draft=null
   const par=productos[i]
   if(!par)return
-  const ex=estado.items.find(x=>x.key===par[0])
+  const ex=estado.items.find(x=>x.variantes.some(v=>v.clave===par[0]))
   if(ex)estado.editingId=ex.id
   else{estado.editingId=null;estado.draft=nuevoItem(par[0],par[1])}
   pintarFormulario()
@@ -920,14 +1045,14 @@ function seleccionar(it){
   el('editor').hidden=false
   pintarFormulario()
   render()
-  el('cv').scrollIntoView({block:'center'})
+  mostrarEditor()
 }
 function clavesBandeja(){return estado.items.reduce((n,i)=>n+(i.variantes?i.variantes.length:1),0)}
 function agregar(){
   const d=estado.draft
   if(!d){msg('Esta clave ya está en la bandeja. Edítala o elimínala desde la bandeja.');return}
-  if(estado.items.length>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
-  if(estado.items.some(x=>x.key===d.key)){msg('Esa clave ya está en la bandeja.');return}
+  if(clavesBandeja()>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
+  if(estado.items.some(x=>x.variantes.some(v=>v.clave===d.key))){msg('Esa clave ya está en la bandeja.');return}
   d.id=estado.nextId++
   estado.items.push(d)
   estado.draft=null
@@ -942,7 +1067,7 @@ function guardarBorrador(){
   let d=actual()
   if(!d)return
   if(estado.draft===d){
-    if(estado.items.length>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
+    if(clavesBandeja()>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
     d.id=estado.nextId++
     estado.items.push(d)
     estado.draft=null
@@ -1009,7 +1134,9 @@ function agruparMarcadas(){
   const marcadas=estado.items.filter(i=>i.marcado)
   if(marcadas.length<2){msg('Marca al menos dos claves del mismo producto para agruparlas.');return}
   const ref=marcadas[0]
-  const misma=marcadas.every(i=>i.name===ref.name&&String(i.price)===String(ref.price)&&i.unit===ref.unit)
+  if(marcadas.some(i=>i.variantes.length>1)||marcadas.length>5)return msg('Selecciona de dos a cinco claves individuales.')
+  const base=i=>normalizar(i.name).replace(/\s+(amarillo|naranja|rosa|rojo|negro|azul|verde|morado|lila|blanco|gris|violeta|beige)$/,'').trim()
+  const misma=marcadas.every(i=>base(i)===base(ref)&&Number(i.price)>0&&Number(i.price)===Number(ref.price)&&i.unit.trim()&&i.unit.trim()===ref.unit.trim())
   if(!misma){
     msg('Solo se agrupan claves del mismo producto con el mismo precio y la misma presentación.')
     return
@@ -1019,17 +1146,18 @@ function agruparMarcadas(){
   if(!confirm('Agrupar '+marcadas.length+' claves en una sola publicación?'))return
   const grupo=nuevoItem(ref.key,ref.origName)
   grupo.id=estado.nextId++
-  grupo.name=ref.name
+  grupo.name=ref.name.trim().slice(0,base(ref).length)
   grupo.price=ref.price
   grupo.unit=ref.unit
   grupo.photo=conFoto.photo
-  grupo.confirmed=ref.confirmed
+  grupo.confirmed=false
+  grupo.fotosGrupo=marcadas.flatMap(m=>m.fotosGrupo||[m.photo]).filter(Boolean)
   grupo.plantilla='C'
   grupo.plantillaManual=false
   grupo.variantes=marcadas.map(m=>({clave:m.key,color:m.variantes&&m.variantes[0]&&m.variantes[0].color||colorDe(m.origName),
     hex:m.variantes&&m.variantes[0]&&m.variantes[0].hex||''}))
   marcadas.forEach(m=>{
-    if(m.photo!==grupo.photo)liberarFoto(m)
+    m.tok++
     const i=indiceDe(m)
     if(i>=0)estado.items.splice(i,1)
   })
@@ -1079,7 +1207,7 @@ el('foto_rapido').onchange=async e=>{
   if(!d||!f)return
   await aplicarFoto(d,f)
 }
-el('agregar').onclick=agregar
+el('agregar').onclick=()=>{agregar();if(!estado.draft)el('modal').close()}
 el('borrador').onclick=guardarBorrador
 el('descargar').onclick=()=>descargar(actual())
 el('tarjetas').onclick=e=>{
@@ -1110,8 +1238,8 @@ document.querySelectorAll('.modos [data-modo]').forEach(b=>{
       let agregadas=0
       productos.forEach(([k,nombre])=>{
         if(agregadas>=MAX)return
-        if(estado.items.some(i=>i.key===k))return
-        if(estado.items.length>=MAX)return
+        if(estado.items.some(i=>i.variantes.some(v=>v.clave===k)))return
+        if(clavesBandeja()>=MAX)return
         const it=nuevoItem(k,nombre)
         it.id=estado.nextId++
         it.auto=true
@@ -1154,12 +1282,12 @@ el('rev_galeria').onclick=e=>{
   if(!b)return
   const acc=b.dataset.acc
   if(acc==='ampliar'){estado.individual=true;estado.indice=indiceDe(it);renderPaso3()}
-  else if(acc==='editar'){seleccionar(it);irA(2);estado.editorAbierto=true;el('editor').hidden=false}
+  else if(acc==='editar'){seleccionar(it)}
   else if(acc==='descargar')descargar(it)
   else if(acc==='dividir')dividirGrupo(it)
 }
 document.addEventListener('paste',e=>{
-  if(estado.paso!==1)return
+  if(estado.paso!==1||el('modal').open)return
   if(e.target&&e.target.closest&&e.target.closest('#panel_buscador,input,textarea'))return
   const f=e.clipboardData&&e.clipboardData.files&&e.clipboardData.files[0]
   if(!f||!/^image\//.test(f.type||''))return
