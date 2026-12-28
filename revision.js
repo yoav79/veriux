@@ -69,7 +69,7 @@ window.revision=(()=>{
       if(!i.confirmed&&!confirm('¿Verificaste la foto, el precio, la presentación y la existencia?'))return
       i.confirmed=true;render();descargar(i)
     }
-    for(const v of i.variantes){
+    for(const v of i.familia?[]:i.variantes){
       const lab=document.createElement('label'), txt=document.createElement('input'), color=document.createElement('input')
       lab.textContent='Color · '+v.clave
       txt.value=v.color||'';txt.maxLength=40;color.type='color';color.title='Tono'
@@ -83,7 +83,7 @@ window.revision=(()=>{
       txt.onchange=color.onchange=actualizar
       lab.append(txt,color);el('variantes3').append(lab)
     }
-    if(i.variantes.length===1){
+    if(!i.familia&&i.variantes.length===1){
       const lab=document.createElement('label'), check=document.createElement('input'), group=document.createElement('button')
       check.type='checkbox';check.className='marcar';check.checked=!!i.marcado
       check.onchange=()=>{i.marcado=check.checked}

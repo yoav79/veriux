@@ -3,7 +3,7 @@ window.fotosBrave=(()=>{
   const datos=new WeakMap(), dialogo=el('elegir'), seguir=el('ir_revision')
   let actualDialogo, guardando=false, cola=Promise.resolve(), bloqueo=''
   const ficha=i=>{
-    if(!datos.has(i))datos.set(i,{q:i.origName, fotos:[], aviso:'', intento:false})
+    if(!datos.has(i))datos.set(i,{q:i.consulta||i.origName, fotos:[], aviso:'', intento:false})
     return datos.get(i)
   }
   const proxy=url=>'/api/imagen?url='+encodeURIComponent(url)
@@ -98,7 +98,7 @@ window.fotosBrave=(()=>{
         if(!p||!estado.items.includes(i))return
         d.aviso='Guardando…';pintar()
         try{
-          if(i.variantes.length===1){
+          if(!i.familia&&i.variantes.length===1){
             const blob=p.blob||await new Promise(resolve=>d.canvas.toBlob(resolve))
             const h={'x-veriux-clave':i.key,'x-veriux-descripcion':i.origName.replace(/[^ -ÿ]/g,' '),
               'x-veriux-procedencia':p.blob?'brave':'archivo'}
@@ -131,7 +131,7 @@ window.fotosBrave=(()=>{
       const card=document.createElement('article')
       card.className=lista?'listo':''
       card.innerHTML='<small></small><b></b><canvas></canvas><small role="status"></small>'
-      card.querySelector('small').textContent=i.key
+      card.querySelector('small').textContent=i.familia?i.variantes.map(v=>v.clave).join(" · "):i.key
       card.querySelector('b').textContent=i.name||i.origName
       const c=d.canvas=card.querySelector('canvas')
       if(p){c.width=p.w;c.height=p.h;c.getContext('2d').drawImage(p.src,0,0)}
@@ -142,6 +142,13 @@ window.fotosBrave=(()=>{
       }
       if(!lista)boton(card,'Correcta',()=>aprobar([i],false),false).disabled=guardando||!p||d.cargando
       boton(card,'Ver otras',()=>{if(!d.fotos.length&&!d.intento)buscar(i,true);opciones(i)}).disabled=guardando||d.cargando
+      if(i.familia){
+        const usar=p=>{i.tok++;d.propuesta=p;d.aviso='';i.confirmed=false;pintar()}
+        if(i.composicion&&i.composicion!==p){
+          boton(card,'Volver a la composición',()=>usar(i.composicion)).disabled=guardando||d.cargando
+        }
+        boton(card,'Combinar fotos',()=>familias.completarFotos(i,usar)).disabled=guardando||d.cargando
+      }
       boton(card,'Subir foto',()=>{
         const input=document.createElement('input')
         input.type='file';input.accept='image/jpeg,image/png,image/webp'

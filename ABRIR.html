@@ -175,6 +175,27 @@ body:has(#paso3:not([hidden])) #editor :is(.ayuda,.acciones,#editor_nota,#nota_e
 #ajustes div{position:absolute;right:0;top:calc(100% + 8px);width:min(248px,90vw);padding:6px;background:white;border:1px solid #e7e5ee;border-radius:14px;box-shadow:0 8px 28px #29194620;z-index:30}
 #ajustes button{display:block;width:100%;text-align:left;border:0;padding:13px}
 @media(max-width:440px){#ajustes summary span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
+</style><style>
+.componerFam label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.componerFam input[type=file]{max-width:320px}
+.componerFam button{margin:5px}
+#modoFam[aria-pressed=true]{background:#633397;color:white}
+#misFam,#sugerirFam,#famResultados{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#misFam:not(:empty),#sugerirFam:not(:empty){padding:9px 0}
+#sugerirFam button,#misFam button,#famResultados button,.abrirFam{font-size:12px;padding:7px 10px}
+#listaFam details{padding:12px 0;border-bottom:1px solid #e4dceb}
+#listaFam summary{font-weight:bold;cursor:pointer;color:#572984}
+#listaFam p{margin:6px 0;color:#60566c}
+#familiaDlg{max-width:870px}
+#familiaDlg .acciones{justify-content:space-between}
+.famDatos,.famFila{display:grid;grid-template-columns:2fr 1fr auto;align-items:end;gap:10px}
+.famFila{grid-template-columns:1.6fr 1fr 1fr .75fr;padding:9px 0;border-bottom:1px solid #ebe4f2;align-items:center}
+.famFila label{font-size:12px;margin:0;min-width:0;overflow-wrap:anywhere}
+.famFila small{display:block;font-size:11px;color:#726580}
+.famFila input:not([type=checkbox]){width:100%;padding:8px}
+#famInfo{flex:1;min-width:135px}
+#familiaDlg .pie-paso{bottom:0;background:white}
+@media(max-width:690px){.famDatos,.famFila{grid-template-columns:1fr 1fr}.famDatos label:first-child{grid-column:1/-1}}
 </style></head>
 <body>
 <script>
@@ -208,16 +229,20 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
   <!-- ============================ PASO 1 · PRODUCTOS ============================ -->
   <section id="paso1">
     <h1>¿Qué vamos a publicar, Vero?</h1>
-    <p class="nota">Elige hasta 10 claves. Confirma los precios en tu sistema antes de publicar.</p>
+    <p class="nota">Elige hasta 10 publicaciones entre productos y familias. Confirma los precios en tu sistema antes de publicar.</p>
     <div class="modos">
       <button type="button" class="sec" data-modo="0">✦ Sugerencias de hoy</button>
       <button type="button" class="sec" data-modo="1">Elegir del catálogo</button>
+      <button type="button" class="sec" id="modoFam" aria-pressed="false">Familias</button>
       <button type="button" class="sec" data-modo="2" title="Disponible próximamente">Excel · Próximamente</button>
     </div>
+    <div id="sugerirFam" hidden></div>
+    <div id="misFam"></div>
     <div class="campo tabla-caja">
       <label>Buscar por nombre o clave
         <input id="q" placeholder="Buscar por nombre o clave" autocomplete="off">
       </label>
+      <div id="listaFam"></div>
       <table>
         <thead><tr><th></th><th>Producto y clave</th><th>Existencia</th><th>Precio MXN</th><th>Foto</th><th></th></tr></thead>
         <tbody id="tbody"></tbody>
@@ -229,6 +254,22 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
       <button type="button" id="ir_fotos">Continuar →</button>
     </div>
   </section>
+
+  <dialog id="familiaDlg" aria-labelledby="famTitulo">
+    <div class="acciones"><h2 id="famTitulo">Preparar familia</h2><button id="famCerrar" class="sec">Cerrar</button></div>
+    <label>Nombre de la publicación<input id="famNombre" maxlength="90"></label>
+    <div class="famDatos">
+      <label>Presentación y unidad del precio<input id="famUnidad" maxlength="65"></label>
+      <label>Precio común opcional<input type="number" id="famComun" min="0.01" step=".01" placeholder="MXN"></label>
+      <button id="famAplicar" class="sec">Aplicar a marcadas</button>
+    </div>
+    <p class="nota">Marca las variantes que quieres publicar. Si los precios coinciden, se mostrará un solo precio grande.</p>
+    <div id="famFilas"></div>
+    <label>Añadir otra clave del catálogo<input type="search" id="famBuscar" placeholder="Busca por clave o nombre"></label>
+    <div id="famResultados"></div>
+    <label><input type="checkbox" id="famRecordar" checked> Recordar esta selección como familia, sin guardar precios</label>
+    <div class="pie-paso"><span id="famInfo" role="status"></span><button id="famCrear">Agregar familia</button></div>
+  </dialog>
 
   <!-- ============================ PASO 2 · FOTOGRAFÍAS ============================ -->
   <section id="paso2" hidden>
@@ -422,14 +463,15 @@ const nuevoItem=(key,nombre)=>({id:0,key,origName:nombre,name:nombre,price:'',un
 function repartirPlantillas(){
   let alterna=0
   estado.items.forEach(it=>{
-    const tipo=it.variantes.length>1?'C':'ABC'[alterna++%3]
+    const tipo=it.familia?it.estilo:it.variantes.length>1?'C':'ABC'[alterna++%3]
     if(!it.plantillaManual)it.plantilla=tipo
   })
 }
 
 function actual(){return estado.editingId?estado.items.find(i=>i.id===estado.editingId):estado.draft}
 function indiceDe(it){return estado.items.indexOf(it)}
-function completo(it){return !!(it&&it.name.trim()&&parseFloat(it.price)>0&&it.unit.trim()&&it.photo)}
+function completo(it){if(it?.familia)return !!(it.name.trim()&&it.unit.trim()&&it.photo&&it.variantes.every(v=>+v.precio>0&&v.color.trim()))
+  return !!(it&&it.name.trim()&&parseFloat(it.price)>0&&it.unit.trim()&&it.photo)}
 function estadoDe(it){
   if(!it)return 'BORRADOR'
   if(completo(it)&&it.confirmed)return 'LISTA'
@@ -438,7 +480,7 @@ function estadoDe(it){
 function faltantes(it){
   const f=[]
   if(!it.name.trim())f.push('nombre visible')
-  if(!(parseFloat(it.price)>0))f.push('precio')
+  if(it.familia?it.variantes.some(v=>!(+v.precio>0)):!(parseFloat(it.price)>0))f.push('precio')
   if(!it.unit.trim())f.push('unidad')
   if(!it.photo)f.push('fotografía')
   if(!it.confirmed)f.push('confirmación comercial')
@@ -471,6 +513,7 @@ function normalizar(t){
    Devuelve false si falta un dato o si el texto no cabe. */
 function dibujarReyes(ctx,d,W,H,logoImg){
   if(!d)return false
+  if(d.familia)return familias.dibujar(ctx,d,W,H,logoImg)
   const v=(d.variantes&&d.variantes.length)?d.variantes:[{clave:d.key,color:d.color,hex:d.hex}]
   const tipo=d.plantilla||(v.length>1?'C':d.destacado?'B':'A')
   const B=tipo==='B',C=tipo==='C',m='#4c095f',y='#ffcf08',white='#fff',ink=B?white:m
@@ -686,7 +729,7 @@ function notaEditor(){
   const n=el('nota_editor')
   if(!d){n.textContent='Elige un producto para empezar.';return}
   if(indiceDe(d)>=0){n.textContent='Esta publicación ya está en la bandeja (posición '+(indiceDe(d)+1)+'). Los cambios se aplican al instante.';return}
-  if(clavesBandeja()>=MAX){n.textContent='La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.';return}
+  if(estado.items.length>=MAX){n.textContent='La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.';return}
   n.textContent='Puedes agregarla a la bandeja. Quedan '+(MAX-estado.items.length)+(MAX-estado.items.length===1?' espacio':' espacios')+'.'
 }
 
@@ -723,11 +766,11 @@ function renderTabla(){
     const marcado=!!it
     if(sel.checked!==marcado)sel.checked=marcado
     const precio=tr.querySelector('.precio')
-    precio.disabled=!it||it.key!==key
-    sel.disabled=!!it&&it.key!==key
-    tr.querySelector('.editar').disabled=sel.disabled
+    precio.disabled=!it||(!it.familia&&it.key!==key)
+    sel.disabled=!!it&&(!!it.familia||it.key!==key)
+    tr.querySelector('.editar').disabled=sel.disabled&&!it?.familia
     if(document.activeElement!==precio){
-      const valor=it?it.price:''
+      const valor=it?.familia?it.variantes.find(v=>v.clave===key).precio:it?it.price:''
       if(precio.value!==valor)precio.value=valor
     }
     const fot=tr.querySelector('.fot')
@@ -738,7 +781,8 @@ function renderTabla(){
   })
   el('nota_datos').textContent=
     'El catálogo cargado trae clave, nombre y descripción. No incluye existencias ni precios: confirma el precio en tu sistema y la existencia con Vero. La hoja PUBLICAR no tiene importador en esta versión; para cambiarla usa actualizar.py.'
-  el('sel_txt').textContent=clavesBandeja()+' de '+MAX+' claves · '+estado.items.length+' publicaciones'
+  el('sel_txt').textContent=estado.items.length+' de '+MAX+' publicaciones · '+clavesBandeja()+' claves'
+  window.familias?.actualizar()
 }
 /* ---- paso 2: fotografías ---- */
 function pendientes(){return estado.items.filter(i=>!i.photo)}
@@ -892,6 +936,7 @@ function irA(n){
 }
 function abrirEditor(key){
   const it=estado.items.find(i=>i.variantes.some(v=>v.clave===key))
+  if(it?.familia)return familias.editar(it)
   if(it){estado.editingId=it.id;estado.draft=null}
   else{
     const par=productos.find(p=>p[0]===key)
@@ -936,7 +981,7 @@ function render(){
   cont.innerHTML=''
   items.forEach((it,idx)=>cont.appendChild(tarjeta(it,idx)))
   el('agregar').hidden=!estado.draft
-  el('agregar').disabled=!estado.draft||clavesBandeja()>=MAX
+  el('agregar').disabled=!estado.draft||estado.items.length>=MAX
   el('descargar').disabled=!(d&&estadoDe(d)==='LISTA')
   el('borrador').disabled=!d
   notaEditor()
@@ -961,7 +1006,7 @@ function alternarProducto(key,on){
   const it=estado.items.find(i=>i.variantes.some(v=>v.clave===key))
   if(on){
     if(it)return
-    if(clavesBandeja()>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');renderTabla();return}
+    if(estado.items.length>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');renderTabla();return}
     let nuevo
     if(estado.draft&&estado.draft.key===key){
       nuevo=estado.draft
@@ -989,6 +1034,13 @@ function alternarProducto(key,on){
   }
 }
 function precioFila(key,valor){
+  const familia=estado.items.find(i=>i.familia&&i.variantes.some(v=>v.clave===key))
+  if(familia){
+    familia.variantes.find(v=>v.clave===key).precio=valor
+    familia.price=familia.variantes[0].precio
+    cambioComercial(familia)
+    return
+  }
   const it=estado.items.find(i=>i.key===key)
   if(!it)return
   it.price=valor
@@ -1006,6 +1058,7 @@ function cambiarClave(i){
   const par=productos[i]
   if(!par)return
   const ex=estado.items.find(x=>x.variantes.some(v=>v.clave===par[0]))
+  if(ex?.familia){pintarFormulario();el('modal').close();return familias.editar(ex)}
   if(ex)estado.editingId=ex.id
   else{estado.editingId=null;estado.draft=nuevoItem(par[0],par[1])}
   pintarFormulario()
@@ -1015,6 +1068,7 @@ function cambiarClave(i){
   if(sel&&!sel.photo&&window.biblioteca)window.biblioteca.recuperarPrincipal(sel)
 }
 function seleccionar(it){
+  if(it.familia){el('modal').close();return familias.editar(it)}
   if(estado.draft){estado.draft.tok++;liberarFoto(estado.draft)}
   estado.draft=null
   estado.editingId=it.id
@@ -1028,7 +1082,7 @@ function clavesBandeja(){return estado.items.reduce((n,i)=>n+(i.variantes?i.vari
 function agregar(){
   const d=estado.draft
   if(!d){msg('Esta clave ya está en la bandeja. Edítala o elimínala desde la bandeja.');return}
-  if(clavesBandeja()>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
+  if(estado.items.length>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
   if(estado.items.some(x=>x.variantes.some(v=>v.clave===d.key))){msg('Esa clave ya está en la bandeja.');return}
   d.id=estado.nextId++
   estado.items.push(d)
@@ -1044,7 +1098,7 @@ function guardarBorrador(){
   let d=actual()
   if(!d)return
   if(estado.draft===d){
-    if(clavesBandeja()>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
+    if(estado.items.length>=MAX){msg('La bandeja está llena: 10 publicaciones. Elimina una para agregar otra.');return}
     d.id=estado.nextId++
     estado.items.push(d)
     estado.draft=null
@@ -1205,6 +1259,7 @@ el('pasos').onclick=e=>{
 el('q').oninput=()=>renderTabla()
 document.querySelectorAll('.modos [data-modo]').forEach(b=>{
   b.onclick=()=>{
+    window.familias?.vista(false)
     const modo=Number(b.dataset.modo)
     estado.modo=modo
     document.querySelectorAll('.modos [data-modo]').forEach(x=>x.classList.toggle('on',x===b))
@@ -1213,7 +1268,7 @@ document.querySelectorAll('.modos [data-modo]').forEach(b=>{
       productos.forEach(([k,nombre])=>{
         if(agregadas>=MAX)return
         if(estado.items.some(i=>i.variantes.some(v=>v.clave===k)))return
-        if(clavesBandeja()>=MAX)return
+        if(estado.items.length>=MAX)return
         const it=nuevoItem(k,nombre)
         it.id=estado.nextId++
         it.auto=true
@@ -1267,6 +1322,7 @@ irA(0)
 window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceDe,MAX,irA,
   alternarProducto,precioFila,descargar,pendientes,normalizar}
 </script>
+<script src="familias.js"></script>
 <script src="revision.js"></script>
 <script src="fotografias.js"></script>
 <script src="biblioteca.js"></script>

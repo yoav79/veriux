@@ -44,7 +44,7 @@
   /* ---------------------- bandeja: foto principal ---------------------- */
   window.biblioteca={}
   window.biblioteca.recuperarPrincipal=async function(item){
-    if(!conServicio||!item)return
+    if(!conServicio||!item||item.familia)return
     const previa=item.photo, turno=item.tok
     try{
       const d=await pedir('/api/biblioteca/principales?claves='+encodeURIComponent(item.key))
@@ -72,6 +72,7 @@
   /* ---------------------- guardar foto actual ---------------------- */
   async function guardarActual(){
     const d=V.actual()
+    if(d?.familia)return estado("Las fotografías de familia se revisan en Fotografías.","error")
     if(!d){estado('Elige un producto primero.','error');return}
     if(!d.photo){estado('La publicación no tiene fotografía cargada.','error');return}
     estado('Guardando en la biblioteca…')
@@ -165,6 +166,7 @@
       }
       d.querySelector('.bib-usar').onclick=async()=>{
         const item=V.actual()
+        if(item?.familia)return estado("Usa Ver otras en Fotografías para cambiar la imagen de familia.","error")
         if(!item){estado('Elige un producto primero.','error');return}
         if(item.key!==f.clave&&!confirm('La fotografía pertenece a '+f.clave+' y la publicación es '+item.key+'. ¿Asociarla también a '+item.key+'?'))return
         try{
