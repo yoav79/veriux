@@ -167,6 +167,14 @@ body:has(#paso3:not([hidden])) #editor :is(.ayuda,.acciones,#editor_nota,#nota_e
 @media(max-width:700px){#paso3 small{display:none}#paso3 .pie-paso{gap:5px;padding:7px}#paso3 .pie-paso button{font-size:12px;padding:9px 7px}#paso3 .acciones{gap:5px}#ventana3 .fila3{flex-wrap:wrap}}
 </style><style>
 .sin-buscador-anterior :is(#f_buscar,#f_extension,#bs_ext,#bs_todas,#buscar_una,#panel_lote,#panel_buscador){display:none!important}
+</style><style>
+#ajustes{position:relative;flex:none}
+#ajustes summary{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#fff;border:1px solid #e1dbec;border-radius:11px;font:600 13px system-ui;color:#57396f;cursor:pointer;list-style:none}
+#ajustes summary::-webkit-details-marker{display:none}
+#ajustes[open] summary,#ajustes summary:hover,#ajustes button:hover{background:#f5effb;color:#542181}
+#ajustes div{position:absolute;right:0;top:calc(100% + 8px);width:min(248px,90vw);padding:6px;background:white;border:1px solid #e7e5ee;border-radius:14px;box-shadow:0 8px 28px #29194620;z-index:30}
+#ajustes button{display:block;width:100%;text-align:left;border:0;padding:13px}
+@media(max-width:440px){#ajustes summary span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}}
 </style></head>
 <body>
 <script>
@@ -182,7 +190,17 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
     <div class="indicador"><span>Publicaciones pendientes</span><b id="i_pend">0</b></div>
     <div class="indicador"><span>Espacios disponibles</span><b id="i_espacios">10</b></div>
   </div>
-<div class="acciones"><button class="sec" id="verBib">Biblioteca</button><button class="sec" id="verBandeja">Bandeja · <span id="numero">0</span></button></div></header>
+  <details id="ajustes">
+    <summary aria-label="Configuración" title="Configuración">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 2h6l.7 3 2 .9 2.7-.7 2.5 4.4-2.1 2v1l2.1 2-2.5 4.3-2.7-.7-2 .9L15 22H9l-.7-3-2-.9-2.7.7-2.5-4.3 2.1-2v-1l-2.1-2 2.5-4.4 2.7.7 2-.9Z"/>
+        <circle cx="12" cy="12" r="3.5"/>
+      </svg>
+      <span>Configuración</span>
+    </summary>
+    <div><button type="button" class="sec" id="verBib">Biblioteca de fotografías</button></div>
+  </details>
+</header>
 <div id="aviso" role="status"></div><dialog id="modal"><button class="sec" id="cerrar">Listo · Volver</button></dialog>
 <main>
   <nav class="pasos" id="pasos"></nav>
@@ -611,8 +629,23 @@ el('modal').addEventListener('close',()=>{
   render()
 })
 el('cerrar').onclick=()=>el('modal').close()
-el('verBib').onclick=()=>{ventanaPanel('panel_biblioteca');window.biblioteca?.buscar()}
-el('verBandeja').onclick=()=>ventanaPanel('bandeja')
+const ajustes=el('ajustes')
+function cerrarAjustes(){
+  ajustes.open=false
+  ajustes.querySelector('summary').focus({preventScroll:true})
+}
+document.addEventListener('click',e=>{if(!ajustes.contains(e.target))ajustes.open=false})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ajustes.open)cerrarAjustes()})
+ajustes.addEventListener('focusout',e=>{if(e.relatedTarget&&!ajustes.contains(e.relatedTarget))ajustes.open=false})
+el('verBib').onclick=()=>{cerrarAjustes();ventanaPanel('panel_biblioteca');window.biblioteca?.buscar()}
+if(respaldoFotos){
+  const acceso=document.createElement('button')
+  acceso.type='button'
+  acceso.className='sec'
+  acceso.textContent='Herramientas del buscador anterior'
+  acceso.onclick=()=>{cerrarAjustes();ventanaPanel('bandeja')}
+  ajustes.querySelector('div').append(acceso)
+}
 for(const id of ['editor','bandeja','panel_biblioteca']){
   el(id).hidden=true
   el('modal').append(el(id))
@@ -879,7 +912,6 @@ function abrirEditor(key){
 function render(){
   const items=estado.items
   repartirPlantillas()
-  el('numero').textContent=items.length
   el('i_prep').textContent=items.length
   el('i_claves').textContent=items.reduce((n,i)=>n+(i.variantes?i.variantes.length:1),0)
   el('i_listas').textContent=items.filter(i=>estadoDe(i)==='LISTA').length

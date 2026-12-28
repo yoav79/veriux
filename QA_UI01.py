@@ -136,14 +136,18 @@ def probar(puerto, temporal):
         check('05 Importar Excel avisa que no hay importador y conserva la vía actual',
               'no hay importador' in aviso and 'publicar' in aviso, aviso[:90])
         # limpiar la bandeja para seguir con la selección explícita
-        pagina.click('#verBandeja')
-        while pagina.locator('#tarjetas .tarjeta').count():
-            pagina.click('#tarjetas .tarjeta:nth-child(1) button[data-accion="borrar"]')
-            pagina.wait_for_timeout(200)
+        pagina.click('#ajustes summary')
+        pagina.click('#verBib')
+        check('Configuración abre Biblioteca sin cambiar la selección',
+              pagina.locator('#panel_biblioteca').is_visible()
+              and not pagina.locator('#verBandeja').count()
+              and pagina.locator('#tarjetas .tarjeta').count() == sugeridas)
+        pagina.click('#cerrar')
+        for _ in range(sugeridas):
+            pagina.locator('#tbody .sel:checked').first.uncheck()
         check('06 La bandeja vuelve a quedar vacía tras quitar las sugerencias',
               pagina.locator('#tarjetas .tarjeta').count() == 0)
 
-        pagina.click('#cerrar')
         # selección y precio por clave
         for clave, precio in (('AC 010', '25.00'), ('AZ 111', '18.00'),
                               ('AZ 002', '30.00'), ('AZ 003', '30.00')):
