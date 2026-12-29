@@ -216,7 +216,13 @@ body:has(#paso3:not([hidden])) #editor :is(.ayuda,.acciones,#editor_nota,#nota_e
 #rapido canvas,#rapido img{width:86px;height:86px;object-fit:contain}
 #alternarVista{font-size:13px;border:none;background:transparent}
 </style>
-<style>#archivoPublicaciones{width:min(94vw,550px);max-height:85vh;overflow:auto}#archivoContenido article{display:flex;align-items:center;gap:16px;border-top:1px solid #ddd;padding:12px 0}#archivoContenido select{margin:8px;max-width:95%}</style></head>
+<style>#archivoPublicaciones{width:min(94vw,550px);max-height:85vh;overflow:auto}#archivoContenido article{display:flex;align-items:center;gap:16px;border-top:1px solid #ddd;padding:12px 0}#archivoContenido select{margin:8px;max-width:95%}</style><style>
+#misFotos{width:min(94vw,920px);max-height:90dvh;overflow:auto;border:0;border-radius:18px;color:#302039}
+#mfControles{border:0;padding:8px;min-width:0}.mfCab{display:flex;align-items:center;justify-content:space-between}
+#mfBuscar{width:100%}#mfLista{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:14px;align-items:start}
+#mfLista article{border:1px solid #ded7e4;border-radius:16px;padding:16px;background:white}#mfLista img{display:block;width:100%;height:145px;object-fit:contain;background:#faf9fc;border-radius:12px}
+#mfLista h3{margin:5px 0 10px}#mfLista p{margin:8px 0}.mfEditor{background:#f6effc;border-radius:12px;padding:12px}.mfEditor button{margin:4px}.mfOpciones{display:flex;flex-wrap:wrap}.mfOpciones button{background:white;color:#572580}.mfOpciones button img{width:76px!important;height:52px!important}.mfOpciones [aria-pressed=true]{outline:3px solid #703598}
+</style></head>
 <body>
 <script>
 const respaldoFotos=new URLSearchParams(location.search).get('respaldo')==='1'
@@ -239,10 +245,11 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
       </svg>
       <span>Configuración</span>
     </summary>
-    <div><button type="button" class="sec" id="abrirCatalogo">Actualizar catálogo</button><button type="button" class="sec" id="verArchivo">Mis publicaciones</button><button type="button" class="sec" id="verBib">Biblioteca de fotografías</button></div>
+    <div><button type="button" class="sec" id="abrirCatalogo">Actualizar catálogo</button><button type="button" class="sec" id="verArchivo">Mis publicaciones</button><button type="button" class="sec" id="verBib">Mis fotografías</button></div>
   </details>
 </header>
 <div id="aviso" role="status"></div><dialog id="modal"><button class="sec" id="cerrar">Listo · Volver</button></dialog>
+<dialog id="misFotos" aria-labelledby="mfTitulo"><fieldset id="mfControles"><div class="mfCab"><h2 id="mfTitulo">Mis fotografías</h2><button id="mfCerrar" class="sec">Cerrar</button></div><p>Elige el producto cuya foto quieres cambiar.</p><label>Buscar producto o clave<input id="mfBuscar" type="search" placeholder="Por ejemplo, amarillo o AZ 001"></label><p id="mfAviso" role="status"></p><div id="mfLista"></div></fieldset></dialog>
 <dialog id="archivoPublicaciones"><h2 id="archivoTitulo"></h2><p id="archivoEstado" role="status"></p><div id="archivoContenido"></div><button id="archivoCerrar" class="sec">Cerrar</button></dialog>
 <dialog id="importador">
 <h2>Actualizar catálogo</h2>
@@ -748,7 +755,7 @@ function cerrarAjustes(){
 document.addEventListener('click',e=>{if(!ajustes.contains(e.target))ajustes.open=false})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ajustes.open)cerrarAjustes()})
 ajustes.addEventListener('focusout',e=>{if(e.relatedTarget&&!ajustes.contains(e.relatedTarget))ajustes.open=false})
-el('verBib').onclick=()=>{cerrarAjustes();ventanaPanel('panel_biblioteca');window.biblioteca?.buscar()}
+el('verBib').onclick=()=>{cerrarAjustes();window.biblioteca?.misFotos()}
 if(respaldoFotos){
   const acceso=document.createElement('button')
   acceso.type='button'

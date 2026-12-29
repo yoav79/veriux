@@ -214,6 +214,113 @@
   document.getElementById('bib_guardar_actual').onclick=guardarActual
   if(!conServicio)sinServicio()
   else indicadores()
+  // Cada tarjeta conserva su clave exacta, incluso si dos variantes comparten imagen.
+  const galeria=el('misFotos'), lista=el('mfLista'), aviso=el('mfAviso'), consulta=el('mfBuscar')
+  let guardadas=new Map(), nombres=new Map(), editando=null, candidata=null
+  let temporal='', ocupada=false, limite=24, turno=0
+  function limpiar(){
+    if(temporal)URL.revokeObjectURL(temporal)
+    temporal='';candidata=null;editando=null
+  }
+  function elemento(p,tag,valor=''){
+    const n=document.createElement(tag)
+    n.textContent=valor;p.append(n);return n
+  }
+  function boton(p,valor,accion){
+    const b=elemento(p,'button',valor)
+    b.type='button';b.onclick=accion
+    return b
+  }
+  function imagen(p,url,alt){
+    const im=elemento(p,'img')
+    im.src=url;im.alt=alt;im.loading='lazy'
+    return im
+  }
+  const urlFoto=(id,tamano)=>'/api/biblioteca/imagen/'+encodeURIComponent(id)+'/'+tamano
+  async function cargar(){
+    const t=++turno
+    const datos=await pedir('/api/biblioteca/buscar?filtro=todas')
+    if(t!==turno||!galeria.open)return
+    guardadas=new Map();nombres=new Map(productos)
+    for(const f of datos.resultados){
+      if(!nombres.has(f.clave))nombres.set(f.clave,f.descripcion||f.clave)
+      if(!guardadas.has(f.clave))guardadas.set(f.clave,[])
+      guardadas.get(f.clave).push(f)
+    }
+    mostrar()
+  }
+  function mostrar(){
+    lista.replaceChildren()
+    const filtro=normalizar(consulta.value.trim())
+    const coincidencias=[...nombres].filter(([k,n])=>normalizar(k+' '+n).includes(filtro))
+    for(const [k,n] of coincidencias.slice(0,limite)){
+      const fotos=guardadas.get(k)||[], actual=fotos.find(f=>f.principal&&f.aprobada)
+      const tarjeta=elemento(lista,'article')
+      elemento(tarjeta,'small',k);elemento(tarjeta,'h3',n)
+      if(actual)imagen(tarjeta,urlFoto(actual.foto_id,'mini'),'Foto en uso de '+n)
+      elemento(tarjeta,'p',actual?'Foto en uso':'Sin foto en uso')
+      if(editando===k)editor(tarjeta,k,n,fotos,actual)
+      else boton(tarjeta,actual?'Cambiar foto':'Agregar foto',()=>{
+        limpiar();editando=k;aviso.textContent='';mostrar()
+      })
+    }
+    if(!coincidencias.length)elemento(lista,'p','Sin coincidencias. Busca por nombre, color o clave.')
+    if(coincidencias.length>limite)boton(lista,'Ver más productos',()=>{limite+=24;mostrar()})
+  }
+  function editor(tarjeta,k,n,fotos,actual){
+    const zona=elemento(tarjeta,'div');zona.className='mfEditor'
+    elemento(zona,'b','Elegir foto para '+n+' · '+k)
+    const opciones=elemento(zona,'div');opciones.className='mfOpciones'
+    for(const [i,f] of fotos.entries()){
+      const b=boton(opciones,f===actual?'En uso':'Foto '+(i+1),()=>{
+        limpiar();editando=k;candidata={id:f.foto_id,url:urlFoto(f.foto_id,'proc')};mostrar()
+      })
+      imagen(b,urlFoto(f.foto_id,'mini'),n)
+      b.setAttribute('aria-pressed',candidata?.id===f.foto_id)
+    }
+    const archivo=elemento(zona,'input');archivo.hidden=true;archivo.type='file';archivo.accept='image/png,image/jpeg,image/webp'
+    boton(zona,'Subir otra foto',()=>archivo.click())
+    archivo.onchange=async()=>{
+      const f=archivo.files[0];if(!f)return
+      const url=URL.createObjectURL(f),prueba=new Image();prueba.src=url
+      try{
+        await prueba.decode()
+        if(!archivo.isConnected||!galeria.open){URL.revokeObjectURL(url);return}
+        limpiar();editando=k;temporal=url;candidata={file:f,url};mostrar()
+      }catch{URL.revokeObjectURL(url);aviso.textContent='No se pudo abrir la imagen.'}
+    }
+    if(candidata){elemento(zona,'p','Vista previa · '+n+' · '+k);imagen(zona,candidata.url,'Nueva foto de '+n)}
+    boton(zona,'Usar esta foto',()=>guardar(k,n,candidata)).disabled=!candidata||(!candidata.file&&actual?.foto_id===candidata.id)
+    boton(zona,'Cancelar',()=>{limpiar();mostrar()})
+  }
+  async function guardar(k,n,elegida){
+    if(ocupada||!elegida)return
+    ocupada=true;el('mfControles').disabled=true;aviso.textContent='Guardando…'
+    try{
+      let id=elegida.id
+      if(elegida.file){
+        const params=new URLSearchParams({clave:k,descripcion:n,nombre:elegida.file.name})
+        const d=await pedir('/api/biblioteca/guardar?'+params,{method:'POST',body:elegida.file})
+        id=d.foto.id
+      }
+      const opciones={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:k,foto_id:id})}
+      await pedir('/api/biblioteca/aprobar',opciones)
+      await pedir('/api/biblioteca/principal',opciones)
+      limpiar();await cargar()
+      aviso.textContent='Foto en uso actualizada · '+n+' · '+k
+    }catch(e){aviso.textContent='Revisa la selección y vuelve a intentar. '+e.message}
+    finally{ocupada=false;el('mfControles').disabled=false}
+  }
+  consulta.oninput=()=>{limpiar();limite=24;mostrar()}
+  galeria.oncancel=e=>{if(ocupada)e.preventDefault()}
+  galeria.onclose=()=>{++turno;limpiar()}
+  el('mfCerrar').onclick=()=>galeria.close()
+  window.biblioteca.misFotos=async()=>{
+    galeria.showModal();consulta.value='';limite=24;lista.replaceChildren()
+    aviso.textContent=conServicio?'Cargando fotografías…':'Inicia el servicio local para abrir tu biblioteca.'
+    if(!conServicio)return
+    try{await cargar();aviso.textContent='';consulta.focus()}catch(e){aviso.textContent=e.message}
+  }
   window.biblioteca.buscar=buscar
   window.biblioteca.indicadores=indicadores
 })()

@@ -140,10 +140,10 @@ def probar(puerto, temporal):
         pagina.click('#ajustes summary')
         pagina.click('#verBib')
         check('Configuración abre Biblioteca sin cambiar la selección',
-              pagina.locator('#panel_biblioteca').is_visible()
+              pagina.locator('#misFotos').is_visible()
               and not pagina.locator('#verBandeja').count()
               and pagina.locator('#tarjetas .tarjeta').count() == sugeridas)
-        pagina.click('#cerrar')
+        pagina.click('#mfCerrar')
         for _ in range(sugeridas):
             pagina.locator('#tbody .sel:checked').first.uncheck()
         check('06 La bandeja vuelve a quedar vacía tras quitar las sugerencias',

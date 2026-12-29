@@ -378,9 +378,9 @@ async def biblioteca_guardar(request: Request):
     en cabeceras. Nunca se aceptan rutas del cliente: el nombre interno
     se genera en el servidor."""
     datos = await request.body()
-    clave = (request.headers.get("x-veriux-clave") or "").strip()[:120]
-    descripcion = (request.headers.get("x-veriux-descripcion") or "").strip()[:500]
-    nombre = (request.headers.get("x-veriux-nombre") or "fotografia").strip()[:255]
+    clave = (request.query_params.get("clave") or request.headers.get("x-veriux-clave") or "").strip()
+    descripcion = (request.query_params.get("descripcion") or request.headers.get("x-veriux-descripcion") or "").strip()[:500]
+    nombre = (request.query_params.get("nombre") or request.headers.get("x-veriux-nombre") or "fotografia").strip()[:255]
     procedencia = (request.headers.get("x-veriux-procedencia") or "archivo").strip()[:40]
     url_origen = (request.headers.get("x-veriux-url") or None)
     licencia = (request.headers.get("x-veriux-licencia") or None)
