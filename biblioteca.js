@@ -260,12 +260,69 @@
       if(actual)imagen(tarjeta,urlFoto(actual.foto_id,'mini'),'Foto en uso de '+n)
       elemento(tarjeta,'p',actual?'Foto en uso':'Sin foto en uso')
       if(editando===k)editor(tarjeta,k,n,fotos,actual)
-      else boton(tarjeta,actual?'Cambiar foto':'Agregar foto',()=>{
+      else {boton(tarjeta,actual?'Cambiar foto':'Agregar foto',()=>{
         limpiar();editando=k;aviso.textContent='';mostrar()
       })
+        if(!actual)boton(tarjeta,'Buscar en internet',()=>{
+          limpiar();editando=k;aviso.textContent='';mostrar()
+          lista.querySelector('[data-buscar-web]')?.click()
+        })
+      }
     }
     if(!coincidencias.length)elemento(lista,'p','Sin coincidencias. Busca por nombre, color o clave.')
     if(coincidencias.length>limite)boton(lista,'Ver más productos',()=>{limite+=24;mostrar()})
+  }
+  const proxyWeb=url=>'/api/imagen?url='+encodeURIComponent(url)
+  function buscadorWeb(zona,k,n){
+    const panel=elemento(zona,'div')
+    const abrir=boton(panel,'Buscar en internet',()=>{
+      abrir.hidden=true
+      const campo=elemento(panel,'input')
+      campo.type='search';campo.value=n;campo.setAttribute('aria-label','Consulta de imágenes')
+      const buscar=boton(panel,'Buscar',consultar)
+      const info=elemento(panel,'p');info.setAttribute('role','status')
+      const resultados=elemento(panel,'div');resultados.className='mfOpciones'
+      let turnoImagen=0
+      const vigente=()=>panel.isConnected&&galeria.open&&editando===k
+      async function consultar(){
+        if(!campo.value.trim()||buscar.disabled)return
+        ++turnoImagen;buscar.disabled=true;resultados.replaceChildren();info.textContent='Buscando imágenes…'
+        try{
+          const d=await pedir('/api/brave/buscar',{method:'POST',headers:{'X-Veriux':'fotos','Content-Type':'application/json'},
+            body:JSON.stringify({q:campo.value.trim()})})
+          if(!vigente())return
+          if(d.error)throw Error(d.error)
+          info.textContent=d.fotos.length?'Elige una imagen para verla.':'Sin resultados. Prueba con la marca, el modelo y el color.'
+          for(const [i,f] of d.fotos.entries()){
+            const b=boton(resultados,'Opción '+(i+1),()=>elegir(f))
+            imagen(b,proxyWeb(f.thumb),n)
+          }
+        }catch(e){if(vigente())info.textContent=e.message}
+        finally{buscar.disabled=false}
+      }
+      async function elegir(f){
+        const actual=++turnoImagen
+        info.textContent='Cargando vista previa…'
+        for(const url of new Set([f.original,f.thumb].filter(Boolean))){
+          let vista
+          try{
+            const r=await fetch(proxyWeb(url),{signal:AbortSignal.timeout(12000)})
+            if(!r.ok)continue
+            const blob=await r.blob()
+            vista=URL.createObjectURL(blob)
+            const im=new Image();im.src=vista;await im.decode()
+            if(!vigente()||actual!==turnoImagen){URL.revokeObjectURL(vista);return}
+            limpiar();editando=k;temporal=vista
+            candidata={file:new File([blob],'foto-web',{type:blob.type}),url:vista,origen:url}
+            mostrar();return
+          }catch{if(vista)URL.revokeObjectURL(vista)}
+        }
+        if(vigente()&&actual===turnoImagen)info.textContent='Imagen inaccesible. Elige otra opción.'
+      }
+      campo.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();consultar()}}
+      consultar()
+    })
+    return abrir
   }
   function editor(tarjeta,k,n,fotos,actual){
     const zona=elemento(tarjeta,'div');zona.className='mfEditor'
@@ -279,6 +336,7 @@
       b.setAttribute('aria-pressed',candidata?.id===f.foto_id)
     }
     const archivo=elemento(zona,'input');archivo.hidden=true;archivo.type='file';archivo.accept='image/png,image/jpeg,image/webp'
+    buscadorWeb(zona,k,n).dataset.buscarWeb=''
     boton(zona,'Subir otra foto',()=>archivo.click())
     archivo.onchange=async()=>{
       const f=archivo.files[0];if(!f)return
@@ -300,7 +358,7 @@
       let id=elegida.id
       if(elegida.file){
         const params=new URLSearchParams({clave:k,descripcion:n,nombre:elegida.file.name})
-        const d=await pedir('/api/biblioteca/guardar?'+params,{method:'POST',body:elegida.file})
+        const d=await pedir('/api/biblioteca/guardar?'+params,{method:'POST',body:elegida.file,headers:elegida.origen?{'x-veriux-procedencia':'brave','x-veriux-url':encodeURI(elegida.origen)}:{}})
         id=d.foto.id
       }
       const opciones={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clave:k,foto_id:id})}
