@@ -556,8 +556,69 @@ function normalizar(t){
    miniaturas de la bandeja, la galería de revisión y la descarga.
    Plantilla A blanca, B morado y amarillo, C con círculos por color.
    Devuelve false si falta un dato o si el texto no cabe. */
+function dibujarEditorial(ctx,d,W,H,logoImg){
+  const colores=d.plantilla==='colores', detalle=d.plantilla==='detalle'
+  const variantes=d.variantes||[], tinta='#59052d', fondo='#fff9ef'
+  let ok=Boolean(completo(d)&&logoImg?.naturalWidth)
+  function texto(valor,x,y,ancho,tamano,minimo=29){
+    const t=String(valor||'')
+    while(tamano>minimo){
+      ctx.font='bold '+tamano+'px Arial'
+      if(ctx.measureText(t).width<=ancho)break
+      tamano-=2
+    }
+    ctx.font='bold '+tamano+'px Arial'
+    if(ctx.measureText(t).width>ancho)ok=false
+    ctx.fillStyle=tinta
+    ctx.fillText(t,x,y,ancho)
+  }
+  function foto(p,x,y,a,b){
+    if(!p?.src||!p.w||!p.h){ok=false;return}
+    const k=Math.min(a/p.w,b/p.h)
+    ctx.drawImage(p.src,x+(a-p.w*k)/2,y+(b-p.h*k)/2,p.w*k,p.h*k)
+  }
+  ctx.save()
+  try{
+    ctx.setTransform(W/1080,0,0,H/1920,0,0)
+    ctx.fillStyle=fondo;ctx.fillRect(0,0,1080,1920)
+    if(logoImg?.naturalWidth)ctx.drawImage(logoImg,290,420,920,500,48,38,285,155)
+    ctx.textAlign='center';ctx.textBaseline='middle'
+    texto(d.name,540,282,988,105)
+    if(colores&&d.fotosGrupo?.length===variantes.length&&variantes.length){
+      const ancho=996/variantes.length
+      d.fotosGrupo.forEach((p,i)=>foto(p,42+i*ancho,385,ancho-8,880))
+    }else foto(d.photo,42,373,996,920)
+    if(detalle&&d.photo?.src){
+      const p=d.photo, lado=Math.min(p.w,p.h)*0.32
+      ctx.fillStyle='white';ctx.fillRect(745,956,274,274)
+      ctx.drawImage(p.src,(p.w-lado)/2,(p.h-lado)/2,lado,lado,752,963,260,260)
+    }
+    if(colores){
+      if(!variantes.length||variantes.length>6)ok=false
+      const columnas=Math.min(3,variantes.length), ancho=996/columnas
+      variantes.forEach((v,i)=>{
+        const x=42+(i%columnas)*ancho, y=1310+Math.floor(i/columnas)*126
+        ctx.fillStyle='#fff';ctx.fillRect(x+4,y,ancho-8,119)
+        ctx.fillStyle=v.hex||tonos[normalizar(v.color||'').toUpperCase()]||'#e5cfdc';ctx.fillRect(x+4,y,ancho-8,10)
+        texto([v.grupo,v.color].filter(Boolean).join(' · '),x+ancho/2,y+31,ancho-16,45)
+        const precio=d.familia?v.precio:d.price
+        if(!(Number(precio)>0)||!v.color)ok=false
+        texto('$'+Number(precio||0).toFixed(2),x+ancho/2,y+83,ancho-14,62)
+      })
+      texto(d.unit,540,1605,970,54)
+    }else{
+      texto('$'+Number(d.price||0).toFixed(2),540,1404,976,160)
+      texto(d.unit,540,1540,970,65)
+      if(detalle&&d.condicionVenta)texto(d.condicionVenta,540,1635,970,53)
+    }
+    texto('Responde a este estado para pedir',540,1765,980,55)
+    texto('Precios sujetos a cambio sin previo aviso y hasta agotar existencias.',540,1858,990,30,24)
+    return ok
+  }finally{ctx.restore()}
+}
 function dibujarReyes(ctx,d,W,H,logoImg){
   if(!d)return false
+  if(['producto','colores','detalle'].includes(d.plantilla))return dibujarEditorial(ctx,d,W,H,logoImg)
   if(d.familia)return familias.dibujar(ctx,d,W,H,logoImg)
   const v=(d.variantes&&d.variantes.length)?d.variantes:[{clave:d.key,color:d.color,hex:d.hex}]
   const tipo=d.plantilla||(v.length>1?'C':d.destacado?'B':'A')
