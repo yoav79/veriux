@@ -63,6 +63,17 @@ window.revision=(()=>{
     el('sig3').onclick=()=>mover(1)
     el('editar3').onclick=()=>{dlg.close();seleccionar(i)}
     const sel=caja.querySelector('select')
+    const agrupada=i.familia||i.variantes?.length>1
+    const opciones=agrupada?[['colores','Colores y precios']]:[['producto','Producto destacado'],['detalle','Material en detalle']]
+    for(const [valor,nombre] of opciones)sel.add(new Option(nombre,valor))
+    if(i.plantilla==='detalle'){
+      const etiqueta=document.createElement('label'), campo=document.createElement('input')
+      etiqueta.textContent='Condición de venta (opcional)'
+      campo.placeholder='Ej. Mínimo 5 pliegos por color'
+      campo.value=i.condicionVenta||''
+      campo.onchange=()=>{i.condicionVenta=campo.value.trim();cambioComercial(i);ampliar(i)}
+      etiqueta.append(campo);c.after(etiqueta)
+    }
     sel.value=i.plantilla
     sel.onchange=()=>{i.plantilla=sel.value;i.plantillaManual=true;cambioComercial(i);ampliar(i)}
     el('png3').disabled=!c.valido
