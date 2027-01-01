@@ -418,7 +418,7 @@ window.familias=(()=>{
     }finally{c.restore()}
   }
   // La bandeja sigue siendo la única fuente de productos, precios y fotos.
-  const simple=el('rapido'), avanzado=el('avanzado')
+  const simple=el('rapido')
   const preguntas=new Set(), desglosadas=new Set()
   const tonos={amarillo:'#ffdc36',rosa:'#fc81bc',negro:'#282332',azul:'#3777dc',naranja:'#ff8823',rojo:'#ee4040',verde:'#36aa7c',blanco:'#fff',transparente:'#eee',morado:'#8742c4'}
   const grupos=[...propuestas]
@@ -534,7 +534,7 @@ window.familias=(()=>{
     if(variantes.length===1&&sinExistencia(variantes[0].clave))nodo(info,'small','Sin existencia')
     nodo(info,'small',previas[0]?.unit||f.unidad||(variantes.length===1?variantes[0].clave:''))
     if(previas.some(i=>i.variantes.some(v=>!f.keys.has(v.clave))||i.familia&&i.name!==f.nombre||!i.familia&&i.variantes.length>1)){
-      btn(fila,'Editar selección avanzada',()=>el('alternarVista').click())
+      for(const item of previas)btn(fila,'Editar '+item.name,()=>seleccionar(item))
       return
     }
     const precio=v=>{
@@ -629,18 +629,6 @@ window.familias=(()=>{
     if(q)btn(simple,'Ver todo el catálogo',()=>{el('buscarSimple').value='';pintarSimple()})
   }
   el('buscarSimple').oninput=pintarSimple
-  el('alternarVista').onclick=()=>{
-    if(preguntas.size){
-      el('buscarSimple').value='';pintarSimple()
-      simple.querySelector('.decision button:not(.sec)')?.focus()
-      return
-    }
-    avanzado.hidden=!avanzado.hidden
-    simple.hidden=el('entradaSimple').hidden=!avanzado.hidden
-    el('alternarVista').textContent=simple.hidden?'Volver a selección sencilla':'Opciones avanzadas'
-    el('ir_fotos').disabled=false
-    renderTabla()
-  }
   el('pasos').addEventListener('click',e=>{
     if(estado.paso===0&&!simple.hidden&&el('ir_fotos').disabled&&e.target.closest('[data-paso]'))e.stopImmediatePropagation()
   },true)
