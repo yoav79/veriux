@@ -269,6 +269,7 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
       <p>Elige todos los colores juntos o toca solo los que quieras.</p>
       <input id="buscarSimple" type="search" aria-label="Buscar producto o clave" placeholder="Buscar producto o clave" autocomplete="off">
     </div>
+    <label id="filtroExistencia" hidden><input type="checkbox" id="incluirAgotados"> Mostrar también productos con existencia cero</label>
     <div id="rapido"></div>
     <button class="sec" type="button" id="alternarVista">Opciones avanzadas</button>
     <div id="avanzado" hidden>
@@ -801,7 +802,7 @@ async function importarERP(aplicar){
       {method:'POST',headers:{'X-Veriux':'catalogo'},body:f})
     const datos=await r.json()
     if(!r.ok)throw Error(datos.error||'No se pudo leer el archivo.')
-    aviso.textContent=datos.total+' filas · '+datos.disponibles+' productos disponibles · '+datos.sinPrecio+' sin precio. Esta lista reemplazará al catálogo actual.'
+    aviso.textContent=datos.total+' filas · '+datos.disponibles+' productos disponibles · '+datos.sinExistencia+' sin existencia · '+datos.sinPrecio+' sin precio. Esta lista reemplazará al catálogo actual.'
     if(aplicar)location.reload()
     else el('aplicarERP').disabled=false
   }catch(error){aviso.textContent=error.message}
@@ -870,6 +871,10 @@ function notaEditor(){
 }
 
 /* ---- paso 1: tabla de productos ---- */
+const sinExistencia=clave=>window.erpPorClave?.get(clave)?.existencia===0
+const ocultarAgotado=clave=>sinExistencia(clave)&&!el('incluirAgotados').checked
+el('filtroExistencia').hidden=!window.erpPorClave
+el('incluirAgotados').onchange=()=>renderTabla()
 const filas=new Map()
 function renderTabla(){
   if(window.erpPorClave&&el('avanzado').hidden){window.familias?.actualizar();return}
@@ -886,6 +891,7 @@ function renderTabla(){
         '<td><button type="button" class="sec editar">Editar</button></td>'
       tr.querySelector('.nomb').textContent=nombre
       tr.querySelector('.clav').textContent=k
+      tr.querySelector('.ex').textContent=sinExistencia(k)?'Sin existencia':(window.erpPorClave?.get(k)?.existencia??'—')
       const sel=tr.querySelector('.sel')
       sel.onchange=()=>alternarProducto(k,sel.checked)
       const precio=tr.querySelector('.precio')
@@ -898,7 +904,7 @@ function renderTabla(){
   const filtro=normalizar(el('q').value)
   filas.forEach((tr,key)=>{
     const it=estado.items.find(i=>i.variantes.some(v=>v.clave===key))
-    tr.hidden=!!(filtro&&!normalizar(tr.textContent).includes(filtro))
+    tr.hidden=(ocultarAgotado(key)&&!it)||!!(filtro&&!normalizar(tr.textContent).includes(filtro))
     const sel=tr.querySelector('.sel')
     const marcado=!!it
     if(sel.checked!==marcado)sel.checked=marcado
@@ -916,7 +922,7 @@ function renderTabla(){
       if(fot.innerHTML!==t)fot.innerHTML=t
     }else if(fot.innerHTML!=='—')fot.innerHTML='—'
   })
-  el('nota_datos').textContent=window.erpPorClave?'Catálogo del ERP · Solo productos disponibles.':
+  el('nota_datos').textContent=window.erpPorClave?'Catálogo del ERP.':
     'El catálogo cargado trae clave, nombre y descripción. No incluye existencias ni precios: confirma el precio en tu sistema y la existencia con Vero. La hoja PUBLICAR no tiene importador en esta versión; para cambiarla usa actualizar.py.'
   el('sel_txt').textContent=estado.items.length+' de '+MAX+' publicaciones · '+clavesBandeja()+' claves'
   window.familias?.actualizar()
