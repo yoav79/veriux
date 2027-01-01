@@ -293,10 +293,10 @@ window.familias=(()=>{
       render()
     }catch{/* Una imagen inaccesible deja disponible la búsqueda general. */}
   }
-  function collage(fotos){
+  function collage(fotos,columnas){
       const src=document.createElement('canvas')
       src.width=1500;src.height=900
-      const ctx=src.getContext('2d'), cols=fotos.length<=3?fotos.length:Math.ceil(fotos.length/2)
+      const ctx=src.getContext('2d'), cols=columnas|| (fotos.length<=3?fotos.length:Math.ceil(fotos.length/2))
       const w=1500/cols,h=900/Math.ceil(fotos.length/cols)
       ctx.fillStyle='#fff';ctx.fillRect(0,0,1500,900)
       fotos.forEach((p,j)=>{
@@ -639,5 +639,5 @@ window.familias=(()=>{
     if(estado.paso===0&&!simple.hidden&&el('ir_fotos').disabled&&e.target.closest('[data-paso]'))e.stopImmediatePropagation()
   },true)
   indexar();vista(false);recuperar()
-  return {actualizar,vista,editar,dibujar,completarFotos}
+  return {actualizar,vista,editar,dibujar,completarFotos,collage}
 })()
