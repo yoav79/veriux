@@ -215,7 +215,6 @@ body:has(#paso3:not([hidden])) #editor :is(.ayuda,.acciones,#editor_nota,#nota_e
 #rapido label{margin:0;font-size:15px}
 #rapido input{display:inline-block;width:118px;padding:10px}
 #rapido canvas,#rapido img{width:86px;height:86px;object-fit:contain}
-#alternarVista{font-size:13px;border:none;background:transparent}
 </style>
 <style>#archivoPublicaciones{width:min(94vw,550px);max-height:85vh;overflow:auto}#archivoContenido article{display:flex;align-items:center;gap:16px;border-top:1px solid #ddd;padding:12px 0}#archivoContenido select{margin:8px;max-width:95%}</style><style>
 #misFotos{width:min(94vw,920px);max-height:90dvh;overflow:auto;border:0;border-radius:18px;color:#302039}
@@ -272,7 +271,6 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
     </div>
     <label id="filtroExistencia" hidden><input type="checkbox" id="incluirAgotados"> Mostrar también productos con existencia cero</label>
     <div id="rapido"></div>
-    <button class="sec" type="button" id="alternarVista">Opciones avanzadas</button>
     <div id="avanzado" hidden>
     <p class="nota">Elige hasta 10 publicaciones entre productos y familias. Confirma los precios en tu sistema antes de publicar.</p>
     <div class="modos">
@@ -1469,7 +1467,7 @@ irA(0)
 window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceDe,MAX,irA,
   alternarProducto,precioFila,descargar,pendientes,normalizar}
 </script>
-<script src="familias.js?v=existencia-2"></script>
+<script src="familias.js?v=tarjetas-1"></script>
 <script src="publicaciones.js"></script>
 <script src="revision.js"></script>
 <script src="fotografias.js"></script>
