@@ -514,6 +514,7 @@ window.familias=(()=>{
     const previas=[...new Set(variantes.map(v=>mapa.get(v.clave)).filter(Boolean))].sort((a,b)=>indiceDe(a)-indiceDe(b))
     const a=variantes.filter(v=>mapa.has(v.clave))
     const card=nodo(simple,'article','','opcion'+(a.length?' marcada':''))
+    card.dataset.soloAgotados=String(!a.length&&variantes.every(v=>sinExistencia(v.clave)))
     const fila=nodo(card,'div','','linea')
     const foto=previas.find(i=>i.photo)?.photo
     if(foto?.src){
@@ -543,6 +544,9 @@ window.familias=(()=>{
     const distinto=desglosadas.has(f)||new Set(a.map(precio)).size>1
     const modo=preguntas.has(f)||a.length<2?'preguntar':previas[0]?.familia?'una':'varias'
     function elegir(lista,m){
+      if(lista.some(v=>ocultarAgotado(v.clave)&&!mapa.has(v.clave))){
+        el('incluirAgotados').focus();pintarSimple();return
+      }
       const vs=lista.map(v=>({clave:v.clave,color:v.etiqueta,grupo:v.grupo,hex:'',precio:precio(v)??window.erpPorClave?.get(v.clave)?.precio??(distinto?'':precio(a[0]||v)||'')}))
       cambiar(f,previas,vs,m)
     }
@@ -594,10 +598,14 @@ window.familias=(()=>{
       unidad.oninput=()=>{for(const i of previas){i.unit=unidad.value;cambioComercial(i)}validar()}
     }
   }
+  let ultimoFiltroExistencia
   function pintarSimple(){
     if(estado.paso!==0||simple.hidden)return
     validar()
-    if(simple.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return
+    const incluir=el('incluirAgotados').checked
+    const cambioFiltro=incluir!==ultimoFiltroExistencia
+    ultimoFiltroExistencia=incluir
+    if(!cambioFiltro&&simple.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return
     const q=normalizar(el('buscarSimple').value.trim())
     const mapa=new Map()
     for(const i of estado.items)for(const v of i.variantes)mapa.set(v.clave,i)
