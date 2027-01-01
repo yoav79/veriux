@@ -510,6 +510,12 @@ window.familias=(()=>{
       img.hidden=false
     }
   }
+  function existenciaTarjeta(clave){
+    const cantidad=window.erpPorClave?.get(clave)?.existencia
+    if(!Number.isInteger(cantidad))return 'Existencia sin dato'
+    if(cantidad===0)return 'Sin existencia (0)'
+    return cantidad.toLocaleString('es-MX')+(cantidad===1?' disponible':' disponibles')
+  }
   function tarjetaSimple(f,mapa,variantes){
     const previas=[...new Set(variantes.map(v=>mapa.get(v.clave)).filter(Boolean))].sort((a,b)=>indiceDe(a)-indiceDe(b))
     const a=variantes.filter(v=>mapa.has(v.clave))
@@ -531,7 +537,7 @@ window.familias=(()=>{
     }
     const info=nodo(fila,'div')
     nodo(info,'h2',f.nombre)
-    if(variantes.length===1&&sinExistencia(variantes[0].clave))nodo(info,'small','Sin existencia')
+    if(variantes.length===1)nodo(info,'small',existenciaTarjeta(variantes[0].clave))
     nodo(info,'small',previas[0]?.unit||f.unidad||(variantes.length===1?variantes[0].clave:''))
     if(previas.some(i=>i.variantes.some(v=>!f.keys.has(v.clave))||i.familia&&i.name!==f.nombre||!i.familia&&i.variantes.length>1)){
       for(const item of previas)btn(fila,'Editar '+item.name,()=>seleccionar(item))
@@ -556,7 +562,7 @@ window.familias=(()=>{
       const chips=nodo(info,'div','','linea')
       for(const v of variantes){
         const si=a.includes(v)
-        const b=btn(chips,etiqueta(v)+(sinExistencia(v.clave)?' · Sin existencia':'')+(si?' ✓':''),()=>elegir(variantes.filter(x=>x===v?!si:a.includes(x)),modo))
+        const b=btn(chips,etiqueta(v)+' · '+existenciaTarjeta(v.clave)+(si?' ✓':''),()=>elegir(variantes.filter(x=>x===v?!si:a.includes(x)),modo))
         b.setAttribute('aria-pressed',si);b.title=v.clave
         const punto=document.createElement('i')
         punto.style.background=tonos[normalizar(v.etiqueta).split(' ')[0]]||'#ccc'
