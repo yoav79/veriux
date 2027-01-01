@@ -17,7 +17,7 @@ window.historial=(()=>{
   }
   function archivar(i,dibujar){
     if(!local||!logo.naturalWidth||!completo(i))return
-    const firma=JSON.stringify([i.name,i.price,i.unit,i.plantilla,i.estilo,i.pagina,i.paginas,i.variantes])
+    const firma=JSON.stringify([i.name,i.price,i.unit,i.plantilla,i.estilo,i.condicionVenta,i.coloresDisponibles,i.sticker,i.pagina,i.paginas,i.variantes])
     const previa=versiones.get(i)
     if(previa?.firma===firma&&previa.foto===i.photo&&previa.estado!=='error')return
     const version={firma,foto:i.photo,id:previa?.estado==='error'&&previa.firma===firma&&previa.foto===i.photo?previa.id:crypto.randomUUID(),estado:'guardando'}
