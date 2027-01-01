@@ -41,7 +41,7 @@ window.revision=(()=>{
     if(ampliada&&a.length)ampliar(a[(indiceDe(ampliada)+delta+a.length)%a.length])
   }
   dlg.addEventListener('keydown',e=>{
-    if(!ampliada||e.target.matches('input,select'))return
+    if(!ampliada||e.target.matches('input,select,textarea'))return
     if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();mover(e.key==='ArrowLeft'?-1:1)}
   })
   function ampliar(i){
@@ -57,7 +57,7 @@ window.revision=(()=>{
     c.className='gran3';caja.prepend(c)
     if(!c.valido){
       const falta=faltantes(i).filter(t=>t!=='confirmación comercial')
-      aviso(falta.length?'Falta '+falta.join(', ')+'. Pulsa Editar.':'Revisa el largo del texto y los colores de las variantes.')
+      aviso(i.plantilla==='gama'&&(i.coloresDisponibles||'').split('\n').length>5?'El texto tiene más de 5 líneas. Une o quita un renglón para descargar.':falta.length?'Falta '+falta.join(', ')+'. Pulsa Editar.':'Revisa el largo del texto y los colores de las variantes.')
     }
     el('ant3').onclick=()=>mover(-1)
     el('sig3').onclick=()=>mover(1)
@@ -66,22 +66,24 @@ window.revision=(()=>{
     const opciones=[['colores','Colores y precios'],['producto','Producto destacado'],['detalle','Materiales'],['gama','Producto y colores disponibles']]
     for(const [valor,nombre] of opciones)sel.add(new Option(nombre,valor))
     function campoDiseno(nombre,prop,valor,ejemplo){
-      const etiqueta=document.createElement('label'), campo=document.createElement('input')
+      const multilinea=prop==='coloresDisponibles'
+      const etiqueta=document.createElement('label'), campo=document.createElement(multilinea?'textarea':'input')
+      if(multilinea){campo.rows=5;campo.style.width='100%';campo.wrap='off'}
       etiqueta.textContent=nombre
       campo.value=valor;campo.placeholder=ejemplo
       campo.oninput=()=>{
-        i[prop]=campo.value.trim();i.confirmed=false
+        i[prop]=multilinea?campo.value:campo.value.trim();i.confirmed=false
         const nuevo=lienzo(i,540)
         nuevo.className='gran3';caja.querySelector('canvas').replaceWith(nuevo)
         el('png3').disabled=!nuevo.valido
-        aviso(nuevo.valido?'':'Revisa los datos o acorta el texto antes de descargar.')
+        aviso(nuevo.valido?'':i.plantilla==='gama'&&(i.coloresDisponibles||'').split('\n').length>5?'El texto tiene más de 5 líneas. Une o quita un renglón para descargar.':'Revisa el nombre, precio, presentación y sticker.')
       }
       campo.onchange=()=>cambioComercial(i)
       etiqueta.append(campo);caja.querySelector('.fila3').after(etiqueta)
     }
     if(i.plantilla==='detalle')campoDiseno('Condición de venta (opcional)','condicionVenta',i.condicionVenta||'','Ej. Mínimo 5 pliegos por color')
     if(i.plantilla==='gama'){
-      campoDiseno('Colores disponibles (separados por comas)','coloresDisponibles',i.coloresDisponibles??coloresDePublicacion(i),'Rojo, azul, amarillo')
+      campoDiseno('Texto personalizado (hasta 5 líneas)','coloresDisponibles',i.coloresDisponibles??coloresDePublicacion(i),'Rojo, azul, amarillo')
       campoDiseno('Sticker (opcional)','sticker',i.sticker||'','Oferta, Promoción…')
     }
     sel.value=i.plantilla
