@@ -93,7 +93,7 @@ window.historial=(()=>{
       let candidatos=[]
       function actualizar(){
         const ultima=k=>Object.hasOwn(fechas,k)?fechas[k]:0
-        candidatos=[...catalogo.values()].filter(r=>r.categoria===opciones.value&&Number(r.precio)>0&&!enTanda.has(r.clave)&&ultima(r.clave)<=desde)
+        candidatos=[...catalogo.values()].filter(r=>r.existencia!==0&&r.categoria===opciones.value&&Number(r.precio)>0&&!enTanda.has(r.clave)&&ultima(r.clave)<=desde)
         candidatos.sort((a,b)=>ultima(a.clave)-ultima(b.clave)||a.clave.localeCompare(b.clave))
         candidatos=candidatos.slice(0,limite)
         agregar.disabled=!candidatos.length
