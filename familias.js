@@ -20,6 +20,15 @@ window.familias=(()=>{
   }
   for(const [clave,descripcion] of productos){
     const n=descripcion.trim().toUpperCase().replace(/\s+/g,' ')
+    const erp=window.erpPorClave?.get(clave)
+    if(erp){
+      if(erp.familia){
+        const id=JSON.stringify([erp.familia,erp.unidad])
+        if(!detectadas.has(id))detectadas.set(id,{nombre:erp.familia,unidad:erp.unidad,variantes:[]})
+        detectadas.get(id).variantes.push({clave,descripcion,grupo:'',etiqueta:erp.variante||descripcion})
+      }
+      continue
+    }
     const formato=formatos.find(([re])=>re.test(n)), m=n.match(patron)
     if(!formato&&!m)continue
     const nombre=formato?.[1]||titulo(m[1])
@@ -79,8 +88,9 @@ window.familias=(()=>{
   }
   el('modoFam').onclick=()=>vista(!enFamilias)
   function actualizar(){
+    pintarSimple()
     const q=normalizar(el('q').value.trim())
-    const marca=JSON.stringify([q,enFamilias,estado.items.map(i=>i.id)])
+    const marca=JSON.stringify([q,el('incluirAgotados').checked,enFamilias,estado.items.map(i=>i.id)])
     if(marca===ultima)return
     ultima=marca
     const sueltas=estado.items.filter(i=>!i.familia&&i.variantes.length===1)
@@ -114,14 +124,16 @@ window.familias=(()=>{
     const lista=el('listaFam')
     lista.replaceChildren()
     btn(lista,'+ Nueva familia',()=>abrir({nombre:'',unidad:'',variantes:[]}))
-    for(const f of todas()){
+    for(const familia of todas()){
+      const f={...familia,variantes:familia.variantes.filter(v=>!ocultarAgotado(v.clave))}
+      if(!f.variantes.length)continue
       if(q&&!normalizar([f.nombre,...f.variantes.map(v=>v.clave+' '+v.descripcion)].join(' ')).includes(q))continue
       const d=document.createElement('details'), t=document.createElement('summary')
       t.textContent=f.nombre+' · '+f.variantes.length+' claves · '+(f.guardada?'Guardada':'Sugerida')
       d.append(t)
       for(const v of f.variantes){
         const p=document.createElement('p')
-        p.textContent=v.clave+' · '+(catalogo.get(v.clave)||'Ya no está en el catálogo')
+        p.textContent=v.clave+(sinExistencia(v.clave)?' · Sin existencia':'')+' · '+(catalogo.get(v.clave)||'Ya no está en el catálogo')
         d.append(p)
       }
       btn(d,'Elegir variantes',()=>abrir(f))
@@ -137,6 +149,7 @@ window.familias=(()=>{
     el('famInfo').textContent=claves.size+' claves · '+paginas+' publicación(es) · '+(quedan+paginas)+' de '+MAX+' espacios'
   }
   function agregarFila(v,checked){
+    if(ocultarAgotado(v.clave)&&!editando.some(i=>i.variantes.some(x=>x.clave===v.clave)))return
     const item=estado.items.find(i=>i.variantes.some(a=>a.clave===v.clave))
     const precio=item?.familia?item.variantes.find(a=>a.clave===v.clave).precio:item?.price
     const fila=document.createElement('div')
@@ -146,7 +159,7 @@ window.familias=(()=>{
     const actual=catalogo.get(v.clave)
     sel.disabled=!actual||!!(item&&!editando.includes(item)&&(item.familia||item.variantes.length>1))
     sel.checked=checked&&!sel.disabled
-    fila.querySelector('b').textContent=' '+v.clave
+    fila.querySelector('b').textContent=' '+v.clave+(sinExistencia(v.clave)?' · Sin existencia':'')
     fila.querySelector('small').textContent=!actual?'Fuera de catálogo':sel.disabled?'Ya agrupada':(actual!==v.descripcion?'Cambió · ':'')+actual
     etiqueta.value=v.etiqueta;grupo.value=v.grupo;valor.value=precio||''
     sel.onchange=informar
@@ -179,6 +192,7 @@ window.familias=(()=>{
     caja.replaceChildren()
     if(!q)return
     for(const [k,n] of productos){
+      if(ocultarAgotado(k))continue
       if(!normalizar(k+' '+n).includes(q)||filasFam.some(x=>x.clave===k))continue
       btn(caja,k+' · '+n,()=>{agregarFila(variante(k),true);el('famBuscar').value='';caja.replaceChildren();informar()})
       if(caja.childElementCount>=8)break
@@ -226,6 +240,9 @@ window.familias=(()=>{
     if(estado.items.length-previas.length+paginas>MAX)throw Error('Superas 10 publicaciones. Guarda la familia y elige menos variantes en esta tanda.')
     if(previas.some(i=>!i.familia&&i.unit.trim()&&i.unit.trim()!==f.unidad)&&!confirm('Las presentaciones son distintas. ¿Usar «'+f.unidad+'» para todas?'))return
     if(el('famRecordar').checked&&!await recordar(f))return
+    crearGrupo(f,vs,previas,editando,paginas)
+  })
+  function crearGrupo(f,vs,previas,anteriores,paginas){
     const lote=estado.nextId++, nuevas=[]
     for(let k=0;k<paginas;k++){
       const parte=vs.slice(Math.floor(k*vs.length/paginas),Math.floor((k+1)*vs.length/paginas))
@@ -233,7 +250,7 @@ window.familias=(()=>{
       const consulta=[f.nombre,...new Set(parte.map(v=>[v.grupo,v.color].filter(Boolean).join(' ')))].join(' ').slice(0,250)
       Object.assign(i,{id:estado.nextId++,familia:lote,name:f.nombre,unit:f.unidad,consulta,
         price:parte[0].precio,variantes:parte,pagina:k+1,paginas,plantilla:'C'})
-      const antes=editando.find(x=>x.variantes.map(v=>v.clave).join('|')===parte.map(v=>v.clave).join('|'))
+      const antes=anteriores.find(x=>x.variantes.map(v=>v.clave).join('|')===parte.map(v=>v.clave).join('|'))
       i.estilo=antes?.estilo||(/Magistral|Barrilito/i.test(f.nombre)?'B':/Vision Plus/i.test(f.nombre)?'C':'A')
       if(antes){
         i.photo=antes.photo;i.porGuardar=antes.porGuardar;i.composicion=antes.composicion;i.partes=antes.partes
@@ -249,7 +266,7 @@ window.familias=(()=>{
     for(const i of nuevas)if(!i.photo)i.recuperando=componer(i,previas)
     render()
     msg(f.nombre+' · '+vs.length+' claves en '+paginas+' publicación(es).')
-  })
+  }
   async function componer(i,previas){
     const turno=i.tok
     try{
@@ -257,6 +274,9 @@ window.familias=(()=>{
       await Promise.all(fuentes.map(x=>x?.recuperando))
       const fotos=await Promise.all(i.variantes.map(async(v,k)=>{
         if(fuentes[k]?.photo)return fuentes[k].photo
+        const grupo=previas.find(x=>x.familia&&x.variantes.some(a=>a.clave===v.clave))
+        const parte=grupo?.partes?.[grupo.variantes.findIndex(a=>a.clave===v.clave)]
+        if(parte)return parte
         if(soloArchivo)return null
         const r=await fetch('/api/biblioteca/principales?claves='+encodeURIComponent(v.clave))
         const f=(await r.json()).principales[v.clave]
@@ -273,10 +293,10 @@ window.familias=(()=>{
       render()
     }catch{/* Una imagen inaccesible deja disponible la búsqueda general. */}
   }
-  function collage(fotos){
+  function collage(fotos,columnas){
       const src=document.createElement('canvas')
       src.width=1500;src.height=900
-      const ctx=src.getContext('2d'), cols=fotos.length<=3?fotos.length:Math.ceil(fotos.length/2)
+      const ctx=src.getContext('2d'), cols=columnas|| (fotos.length<=3?fotos.length:Math.ceil(fotos.length/2))
       const w=1500/cols,h=900/Math.ceil(fotos.length/cols)
       ctx.fillStyle='#fff';ctx.fillRect(0,0,1500,900)
       fotos.forEach((p,j)=>{
@@ -397,6 +417,227 @@ window.familias=(()=>{
       return ok
     }finally{c.restore()}
   }
+  // La bandeja sigue siendo la única fuente de productos, precios y fotos.
+  const simple=el('rapido')
+  const preguntas=new Set(), desglosadas=new Set()
+  const tonos={amarillo:'#ffdc36',rosa:'#fc81bc',negro:'#282332',azul:'#3777dc',naranja:'#ff8823',rojo:'#ee4040',verde:'#36aa7c',blanco:'#fff',transparente:'#eee',morado:'#8742c4'}
+  const grupos=[...propuestas]
+  const conocidas=new Set(grupos.flatMap(f=>f.variantes.map(v=>v.clave)))
+  for(const [clave,nombre] of productos)if(!conocidas.has(clave)){
+    grupos.push({nombre,unidad:window.erpPorClave?.get(clave)?.unidad||'',variantes:[variante(clave)]})
+  }
+  for(const f of grupos){
+    f.busqueda=normalizar([f.nombre,f.unidad,...f.variantes.map(v=>v.clave+' '+v.descripcion+' '+v.grupo+' '+(window.erpPorClave?.get(v.clave)?.categoria||''))].join(' '))
+    f.keys=new Set(f.variantes.map(v=>v.clave))
+  }
+  function nodo(p,t,s='',clase=''){
+    const n=document.createElement(t)
+    n.textContent=s;n.className=clase;p.append(n);return n
+  }
+  function validar(){
+    const n=estado.items.length
+    const falta=estado.items.some(i=>i.variantes.some(v=>!/^\d+(\.\d{1,2})?$/.test(i.familia?v.precio:i.price)||Number(i.familia?v.precio:i.price)<=0))
+    const aviso=preguntas.size?'Elige juntos o por separado':!n?'Elige un producto':falta?'Revisa los precios':estado.items.some(i=>!i.unit.trim())?'Indica la presentación':''
+    el('sel_txt').textContent=(n?n+' de 10 publicaciones':'')+(n&&aviso?' · ':'')+aviso
+    el('ir_fotos').disabled=!!aviso
+  }
+  function cambiar(f,previas,vs,modo){
+    const juntas=modo!=='varias'&&vs.length>1
+    const paginas=juntas?Math.ceil(vs.length/6):vs.length
+    if(estado.items.length-previas.length+paginas>MAX){
+      el('sel_txt').textContent='Máximo 10 publicaciones. Elige menos colores o agrúpalos.'
+      return
+    }
+    const unidad=previas[0]?.unit??f.unidad
+    const conservar=v=>previas.find(i=>!i.familia&&i.key===v.clave)
+    if(previas.some(i=>i.familia&&i.photo&&!i.composicion||!i.familia&&i.photo&&!vs.some(v=>v.clave===i.key))
+      &&!confirm('Esta selección cambia la foto actual. ¿Continuar y revisarla en Fotografías?'))return
+    if(juntas&&previas.some(i=>i.unit&&i.unit!==unidad)&&!confirm('¿Usar «'+unidad+'» para todos?'))return
+    if(modo==='preguntar'&&vs.length>1)preguntas.add(f)
+    else preguntas.delete(f)
+    if(vs.length<2)desglosadas.delete(f)
+    if(juntas&&modo==='una'&&previas.length&&previas.every(i=>i.familia===previas[0].familia&&i.familia)&&
+      previas.flatMap(i=>i.variantes).map(v=>v.clave).join('|')===vs.map(v=>v.clave).join('|')){
+      pintarSimple()
+      return
+    }
+    if(juntas){
+      crearGrupo({...f,unidad},vs,previas,previas.filter(i=>i.familia),paginas)
+      return
+    }
+    const nuevas=vs.map(v=>{
+      const antes=conservar(v)
+      if(antes)return antes
+      const i=nuevoItem(v.clave,catalogo.get(v.clave))
+      Object.assign(i,{id:estado.nextId++,unit:unidad,price:v.precio})
+      const grupo=previas.find(x=>x.familia&&x.variantes.some(a=>a.clave===v.clave))
+      const parte=grupo?.partes?.[grupo.variantes.findIndex(a=>a.clave===v.clave)]
+      if(parte)i.photo=i.porGuardar=parte
+      return i
+    })
+    const pos=previas.length?indiceDe(previas[0]):estado.items.length
+    estado.items=estado.items.filter(i=>!previas.includes(i))
+    estado.items.splice(pos,0,...nuevas)
+    estado.editingId=nuevas[0]?.id||estado.items[0]?.id||null
+    for(const i of nuevas)if(!previas.includes(i)&&!i.photo&&window.biblioteca)i.recuperando=biblioteca.recuperarPrincipal(i)
+    render()
+  }
+  // Cargar solo miniaturas aprobadas de la biblioteca local, sin consultar Brave.
+  const minis=new Map()
+  async function miniaturas(lista){
+    if(soloArchivo)return
+    const faltan=lista.flatMap(f=>f.variantes).filter(v=>!minis.has(v.clave))
+    for(const v of faltan)minis.set(v.clave,null)
+    for(let j=0;j<faltan.length;j+=50){
+      const lote=faltan.slice(j,j+50)
+      try{
+        const r=await fetch('/api/biblioteca/principales?claves='+encodeURIComponent(lote.map(v=>v.clave).join(',')))
+        const {principales}=await r.json()
+        for(const v of lote){
+          const foto=principales[v.clave]
+          if(foto&&!foto.revisar&&foto.descripcion?.trim()===v.descripcion.trim())minis.set(v.clave,foto.foto_id)
+        }
+      }catch{ /* La selección no depende de la biblioteca. */ }
+    }
+    if(faltan.length)mostrarMiniaturas()
+  }
+  function mostrarMiniaturas(){
+    for(const img of simple.querySelectorAll('img[hidden]')){
+      const id=img.claves.map(k=>minis.get(k)).find(Boolean)
+      if(!id)continue
+      img.onerror=()=>img.remove()
+      img.src='/api/biblioteca/imagen/'+encodeURIComponent(id)+'/mini'
+      img.hidden=false
+    }
+  }
+  function existenciaTarjeta(clave){
+    const cantidad=window.erpPorClave?.get(clave)?.existencia
+    if(!Number.isInteger(cantidad))return 'Existencia sin dato'
+    if(cantidad===0)return 'Sin existencia (0)'
+    return cantidad.toLocaleString('es-MX')+(cantidad===1?' disponible':' disponibles')
+  }
+  function tarjetaSimple(f,mapa,variantes){
+    const previas=[...new Set(variantes.map(v=>mapa.get(v.clave)).filter(Boolean))].sort((a,b)=>indiceDe(a)-indiceDe(b))
+    const a=variantes.filter(v=>mapa.has(v.clave))
+    const card=nodo(simple,'article','','opcion'+(a.length?' marcada':''))
+    card.dataset.soloAgotados=String(!a.length&&variantes.every(v=>sinExistencia(v.clave)))
+    const fila=nodo(card,'div','','linea')
+    const foto=previas.find(i=>i.photo)?.photo
+    if(foto?.src){
+      const c=nodo(fila,'canvas')
+      c.width=c.height=172
+      const escala=Math.min(172/foto.w,172/foto.h)
+      const w=foto.w*escala,h=foto.h*escala
+      c.getContext('2d').drawImage(foto.src,(172-w)/2,(172-h)/2,w,h)
+    }
+    else{
+      const img=nodo(fila,'img')
+      img.hidden=true;img.alt='';img.loading='lazy'
+      img.claves=(a.length?a:variantes).map(v=>v.clave)
+    }
+    const info=nodo(fila,'div')
+    nodo(info,'h2',f.nombre)
+    if(variantes.length===1)nodo(info,'small',existenciaTarjeta(variantes[0].clave))
+    nodo(info,'small',previas[0]?.unit||f.unidad||(variantes.length===1?variantes[0].clave:''))
+    if(previas.some(i=>i.variantes.some(v=>!f.keys.has(v.clave))||i.familia&&i.name!==f.nombre||!i.familia&&i.variantes.length>1)){
+      for(const item of previas)btn(fila,'Editar '+item.name,()=>seleccionar(item))
+      return
+    }
+    const precio=v=>{
+      const i=mapa.get(v.clave)
+      return i?.familia?i.variantes.find(x=>x.clave===v.clave).precio:i?.price
+    }
+    const distinto=desglosadas.has(f)||new Set(a.map(precio)).size>1
+    const modo=preguntas.has(f)||a.length<2?'preguntar':previas[0]?.familia?'una':'varias'
+    function elegir(lista,m){
+      if(lista.some(v=>ocultarAgotado(v.clave)&&!mapa.has(v.clave))){
+        el('incluirAgotados').focus();pintarSimple();return
+      }
+      const vs=lista.map(v=>({clave:v.clave,color:v.etiqueta,grupo:v.grupo,hex:'',precio:precio(v)??window.erpPorClave?.get(v.clave)?.precio??(distinto?'':precio(a[0]||v)||'')}))
+      cambiar(f,previas,vs,m)
+    }
+    const unica=variantes.length===1, completa=a.length===variantes.length
+    const etiqueta=v=>[v.etiqueta,v.grupo].filter(Boolean).join(' · ')
+    if(!unica){
+      const chips=nodo(info,'div','','linea')
+      for(const v of variantes){
+        const si=a.includes(v)
+        const b=btn(chips,etiqueta(v)+' · '+existenciaTarjeta(v.clave)+(si?' ✓':''),()=>elegir(variantes.filter(x=>x===v?!si:a.includes(x)),modo))
+        b.setAttribute('aria-pressed',si);b.title=v.clave
+        const punto=document.createElement('i')
+        punto.style.background=tonos[normalizar(v.etiqueta).split(' ')[0]]||'#ccc'
+        b.prepend(punto)
+      }
+    }
+    const todo=btn(fila,unica?(completa?'Quitar':'Elegir'):(completa?'Quitar todos':'Elegir todos juntos'),()=>elegir(completa?[]:variantes,'una'))
+    if(!completa)todo.className=''
+    if(!a.length){
+      if(variantes.some(v=>window.erpPorClave?.get(v.clave)?.precio===''))nodo(card,'small','Falta precio · Puedes escribirlo al elegir.')
+      return
+    }
+    if(a.length>1){
+      const q=nodo(card,'div','','linea decision')
+      nodo(q,'strong',modo==='preguntar'?'¿Cómo quieres publicarlos?':modo==='varias'?a.length+' publicaciones por separado':a.length<=6?'Los '+a.length+' juntos en una publicación':previas.length+' publicaciones agrupadas')
+      if(modo!=='una')btn(q,'Juntos',()=>elegir(a,'una')).className=''
+      if(modo!=='varias')btn(q,'Por separado',()=>elegir(a,'varias'))
+    }
+    const campos=nodo(card,'div','','linea precios')
+    for(const v of distinto?a:[a[0]]){
+      const lab=nodo(campos,'label',(distinto?etiqueta(v):a.length===1?'Precio':'Precio para todos')+' $ ')
+      const input=nodo(lab,'input')
+      input.type='number';input.min='.01';input.step='.01';input.placeholder='0.00';input.value=precio(v)
+      input.oninput=()=>{
+        for(const x of distinto?[v]:a)precioFila(x.clave,input.value)
+        validar()
+      }
+    }
+    if(a.length>1)btn(campos,distinto?'Usar el primer precio para todos':'Cambiar por color',()=>{
+      if(distinto){
+        desglosadas.delete(f)
+        for(const v of a)precioFila(v.clave,precio(a[0]))
+      }else desglosadas.add(f)
+      pintarSimple()
+    })
+    if(!f.unidad){
+      const unidad=nodo(nodo(campos,'label','Presentación '),'input')
+      unidad.placeholder='Ej. Por pieza';unidad.value=previas[0].unit
+      unidad.oninput=()=>{for(const i of previas){i.unit=unidad.value;cambioComercial(i)}validar()}
+    }
+  }
+  let ultimoFiltroExistencia
+  function pintarSimple(){
+    if(estado.paso!==0||simple.hidden)return
+    validar()
+    const incluir=el('incluirAgotados').checked
+    const cambioFiltro=incluir!==ultimoFiltroExistencia
+    ultimoFiltroExistencia=incluir
+    if(!cambioFiltro&&simple.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return
+    const q=normalizar(el('buscarSimple').value.trim())
+    const mapa=new Map()
+    for(const i of estado.items)for(const v of i.variantes)mapa.set(v.clave,i)
+    simple.replaceChildren()
+    const opciones=new Map()
+    for(const f of grupos){
+      const vs=f.variantes.filter(v=>!ocultarAgotado(v.clave)||mapa.has(v.clave))
+      if(!vs.length)continue
+      const coincide=!q||preguntas.has(f)||normalizar(f.nombre+' '+f.unidad).includes(q)||
+        vs.some(v=>normalizar([v.clave,v.descripcion,v.grupo,window.erpPorClave?.get(v.clave)?.categoria].join(' ')).includes(q))
+      if(coincide)opciones.set(f,vs)
+    }
+    const lista=[...opciones.keys()]
+    const visibles=lista.slice(0,60)
+    for(const f of lista)if(!visibles.includes(f)&&f.variantes.some(v=>mapa.has(v.clave)))visibles.push(f)
+    for(const f of visibles)tarjetaSimple(f,mapa,opciones.get(f))
+    mostrarMiniaturas()
+    miniaturas(visibles)
+    if(!lista.length)nodo(simple,'p','Sin coincidencias. Prueba con otro nombre o clave.')
+    if(lista.length>60)nodo(simple,'p','Mostrando 60 resultados. Escribe más para afinar la búsqueda.')
+    if(q)btn(simple,'Ver todo el catálogo',()=>{el('buscarSimple').value='';pintarSimple()})
+  }
+  el('buscarSimple').oninput=pintarSimple
+  el('pasos').addEventListener('click',e=>{
+    if(estado.paso===0&&!simple.hidden&&el('ir_fotos').disabled&&e.target.closest('[data-paso]'))e.stopImmediatePropagation()
+  },true)
   indexar();vista(false);recuperar()
-  return {actualizar,vista,editar,dibujar,completarFotos}
+  return {actualizar,vista,editar,dibujar,completarFotos,collage}
 })()

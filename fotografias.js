@@ -66,26 +66,118 @@ window.fotosBrave=(()=>{
       finally{d.buscando=false;pintar();if(dialogo.open&&actualDialogo===i)opciones(i)}
     })
   }
+  // La selección y los ajustes son un borrador local al diálogo de este producto.
+  let sesion=null
+  dialogo.addEventListener('close',()=>{
+    sesion=null
+    dialogo.querySelector('form').hidden=false
+    dialogo.querySelector('.acciones-componer')?.remove()
+  })
+  function editor(s){
+    const lista=dialogo.querySelector('.opciones'), aviso=dialogo.querySelector('p')
+    lista.replaceChildren()
+    s.barra.replaceChildren()
+    dialogo.querySelector('form').hidden=true
+    const piezas=[...s.elegidas.values()]
+    const imagen=familias.collage(piezas.map(x=>x.foto),Math.min(s.columnas,piezas.length))
+    imagen.src.style.cssText='width:100%;height:auto;grid-column:1/-1'
+    imagen.src.setAttribute('aria-label','Vista previa de la composición')
+    lista.append(imagen.src)
+    aviso.textContent='Revisa la imagen y ajusta el orden antes de usarla.'
+    const label=document.createElement('label'), columnas=document.createElement('select')
+    label.textContent='Columnas '
+    for(let n=1;n<=piezas.length;n++)columnas.add(new Option(String(n),String(n)))
+    columnas.value=String(Math.min(s.columnas,piezas.length))
+    columnas.onchange=()=>{s.columnas=Number(columnas.value);editor(s)}
+    label.append(columnas);s.barra.append(label)
+    piezas.forEach((pieza,j)=>{
+      const grupo=document.createElement('div'), mini=new Image()
+      mini.alt='Foto '+(j+1);mini.src=proxy(pieza.resultado.thumb||pieza.resultado.original)
+      grupo.append(mini);lista.append(grupo)
+      function mover(delta){
+        const nueva=piezas.slice(), k=j+delta
+        ;[nueva[j],nueva[k]]=[nueva[k],nueva[j]]
+        s.elegidas=new Map(nueva.map(p=>[p.id,p]));editor(s)
+      }
+      boton(grupo,'Anterior',()=>mover(-1)).disabled=j===0
+      boton(grupo,'Siguiente',()=>mover(1)).disabled=j===piezas.length-1
+      boton(grupo,'Quitar',()=>{s.elegidas.delete(pieza.id);editor(s)}).disabled=piezas.length<=2
+    })
+    boton(s.barra,'Volver a fotos',()=>{s.fase='seleccion';opciones(s.item)})
+    boton(s.barra,'Usar composición',()=>{
+      const i=s.item,d=ficha(i)
+      i.tok++;d.propuesta=imagen;d.aviso='';i.confirmed=false
+      dialogo.close();pintar()
+    },false)
+  }
+  async function preparar(s){
+    s.fase='cargando'
+    opciones(s.item)
+    try{
+      await Promise.all([...s.elegidas.values()].map(async p=>{
+        if(!p.foto)p.foto=await cargar(p.resultado)
+      }))
+      if(sesion!==s||!dialogo.open)return
+      s.fase='revision';s.columnas=Math.min(3,s.elegidas.size);editor(s)
+    }catch{
+      if(sesion!==s||!dialogo.open)return
+      s.fase='seleccion';opciones(s.item)
+      dialogo.querySelector('p').textContent='Una foto no se pudo cargar. Quita esa opción o elige otra.'
+    }
+  }
   function opciones(i){
     actualDialogo=i
     const d=ficha(i), form=dialogo.querySelector('form'), campo=form.querySelector('input')
     dialogo.querySelector('h2').textContent=i.name||i.origName
-    if(!dialogo.open)campo.value=d.q
-    form.querySelector('button').disabled=d.buscando
+    if(!dialogo.open){
+      campo.value=d.q
+      const barra=document.createElement('div')
+      barra.className='acciones acciones-componer'
+      dialogo.append(barra)
+      sesion={item:i,elegidas:new Map(),fase:'seleccion',barra}
+    }
+    const s=sesion
+    if(!s||s.item!==i||s.fase==='revision')return
+    const multiple=!!i.familia||i.variantes?.length>1
+    const cargando=s.fase==='cargando'
+    form.hidden=false
+    s.barra.replaceChildren()
+    form.querySelector('button').disabled=d.buscando||cargando
     form.onsubmit=e=>{
       e.preventDefault()
-      if(!campo.value.trim())return
+      if(cargando||!campo.value.trim())return
       d.q=campo.value.trim();d.fotos=[];buscar(i,true);opciones(i)
     }
     dialogo.querySelector('p').textContent=d.aviso||'Elige la foto que corresponde al producto.'
     const lista=dialogo.querySelector('.opciones')
     lista.replaceChildren()
     d.fotos.forEach((f,k)=>{
-      const b=boton(lista,'',()=>{dialogo.close();elegir(i,f)})
+      const id=f.original||f.thumb, marcada=s.elegidas.has(id)
+      const b=boton(lista,'',()=>{
+        if(!multiple){dialogo.close();elegir(i,f);return}
+        if(marcada)s.elegidas.delete(id)
+        else s.elegidas.set(id,{id,resultado:f})
+        opciones(i)
+      })
+      if(multiple){
+        b.setAttribute('aria-pressed',String(marcada))
+        b.textContent=marcada?'✓ Seleccionada':'Seleccionar'
+        b.disabled=cargando||(!marcada&&s.elegidas.size>=6)
+      }
       const img=new Image()
       img.alt='Opción '+(k+1);img.src=proxy(f.thumb)
       b.append(img)
     })
+    if(multiple){
+      const n=s.elegidas.size
+      dialogo.querySelector('p').textContent=cargando?'Cargando las fotos seleccionadas…':
+        (d.aviso?d.aviso+' · ':'')+n+' de 6 seleccionadas. Puedes buscar otro color.'
+      if(n===1)boton(s.barra,'Usar esta foto',()=>{
+        const f=[...s.elegidas.values()][0].resultado;dialogo.close();elegir(i,f)
+      })
+      boton(s.barra,'Combinar seleccionadas',()=>preparar(s),false).disabled=cargando||n<2
+      if(n)boton(s.barra,'Limpiar selección',()=>{s.elegidas.clear();opciones(i)}).disabled=cargando
+    }
     if(!dialogo.open)dialogo.showModal()
   }
   async function aprobar(items,avanzar){
@@ -141,7 +233,7 @@ window.fotosBrave=(()=>{
         a.href=p.fuente;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Ver fuente';card.append(a)
       }
       if(!lista)boton(card,'Correcta',()=>aprobar([i],false),false).disabled=guardando||!p||d.cargando
-      boton(card,'Ver otras',()=>{if(!d.fotos.length&&!d.intento)buscar(i,true);opciones(i)}).disabled=guardando||d.cargando
+      boton(card,'Ver otras',()=>{if(!d.fotos.length&&!d.buscando)buscar(i,true);opciones(i)}).disabled=guardando||d.cargando
       if(i.familia){
         const usar=p=>{i.tok++;d.propuesta=p;d.aviso='';i.confirmed=false;pintar()}
         if(i.composicion&&i.composicion!==p){

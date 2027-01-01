@@ -24,10 +24,23 @@ from . import ext
 from . import lote
 from . import brave
 from . import entrega
+from .publicaciones import router as archivo_publicaciones
+from . import catalogo
+import json
+from zipfile import BadZipFile
+from xml.etree.ElementTree import ParseError
 from . import familias
 
 RAIZ = Path(__file__).resolve().parent.parent
 app = FastAPI(title="Reyes Studio · servicio local", docs_url=None, redoc_url=None)
+
+app.include_router(archivo_publicaciones)
+
+
+@app.get("/publicaciones.js")
+def archivo_js():
+    return FileResponse(RAIZ / "publicaciones.js", media_type="application/javascript")
+
 
 CACHE_RESULTADOS: dict[str, tuple[float, list[dict]]] = {}
 CACHE_IMAGENES: dict[str, tuple[float, bytes, str, int, int]] = {}
@@ -81,7 +94,33 @@ async def raiz():
 
 @app.get("/productos.js")
 async def productos():
-    return FileResponse(RAIZ / "productos.js", media_type="application/javascript")
+    if catalogo.ruta().exists():
+        registros = json.loads(catalogo.ruta().read_text(encoding="utf8"))
+        script = "const registrosERP=" + json.dumps(registros) + ";"
+        script += "window.erpPorClave=new Map(registrosERP.map(r=>[r.clave,r]));"
+        script += "const productos=registrosERP.map(r=>[r.clave,r.nombre]);"
+        return Response(script, media_type="application/javascript", headers={"Cache-Control":"no-store"})
+    return FileResponse(RAIZ / "productos.js", media_type="application/javascript", headers={"Cache-Control":"no-store"})
+
+
+@app.post("/api/catalogo/importar")
+async def importar_catalogo(request: Request, formato: str, aplicar: bool = False):
+    if request.headers.get("x-veriux") != "catalogo":
+        return JSONResponse({"error":"Abre Veriux en esta computadora."}, status_code=403)
+    datos = bytearray()
+    async for parte in request.stream():
+        if len(datos) + len(parte) > catalogo.MAX_BYTES:
+            return JSONResponse({"error":"El archivo supera 16 MB."}, status_code=413)
+        datos.extend(parte)
+    try:
+        registros, total = await asyncio.to_thread(catalogo.leer, bytes(datos), formato)
+    except (ValueError, KeyError, BadZipFile, ParseError, OSError) as error:
+        return JSONResponse({"error":str(error)}, status_code=400)
+    if aplicar:
+        await asyncio.to_thread(catalogo.guardar, registros)
+    return {"total":total, "disponibles":sum(r["existencia"] > 0 for r in registros),
+            "sinExistencia":sum(r["existencia"] == 0 for r in registros),
+            "sinPrecio":sum(not r["precio"] for r in registros)}
 
 
 @app.get("/buscador.js")
@@ -340,9 +379,9 @@ async def biblioteca_guardar(request: Request):
     en cabeceras. Nunca se aceptan rutas del cliente: el nombre interno
     se genera en el servidor."""
     datos = await request.body()
-    clave = (request.headers.get("x-veriux-clave") or "").strip()[:120]
-    descripcion = (request.headers.get("x-veriux-descripcion") or "").strip()[:500]
-    nombre = (request.headers.get("x-veriux-nombre") or "fotografia").strip()[:255]
+    clave = (request.query_params.get("clave") or request.headers.get("x-veriux-clave") or "").strip()
+    descripcion = (request.query_params.get("descripcion") or request.headers.get("x-veriux-descripcion") or "").strip()[:500]
+    nombre = (request.query_params.get("nombre") or request.headers.get("x-veriux-nombre") or "fotografia").strip()[:255]
     procedencia = (request.headers.get("x-veriux-procedencia") or "archivo").strip()[:40]
     url_origen = (request.headers.get("x-veriux-url") or None)
     licencia = (request.headers.get("x-veriux-licencia") or None)

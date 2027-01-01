@@ -33,6 +33,7 @@ def probar():
                 p.on('request', lambda r: urls.append(r.url))
                 p.on('pageerror', lambda e: errores.append(str(e)))
                 p.goto(base)
+                p.click('#alternarVista')
                 p.evaluate('ventana.alternarProducto(productos[0][0],true)')
                 assert not p.locator('#verBandeja').count()
                 assert not p.locator('#bs_ext,#bs_todas,#bs_repetir,#buscar_una,[data-accion=buscar]').count()
@@ -50,6 +51,7 @@ def probar():
                 p.get_by_text('Herramientas del buscador anterior', exact=True).click()
                 assert p.locator('#bs_ext').is_visible()
                 p.goto(base)
+                p.click('#alternarVista')
                 assert not p.locator('#panel_lote').count()
                 assert not errores, errores
                 b.close()
