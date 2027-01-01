@@ -621,13 +621,19 @@ function dibujarEditorial(ctx,d,W,H,logoImg){
       if(detalle&&d.condicionVenta)texto(d.condicionVenta,540,1635,970,53)
     }
     if(gama){
-      const lista=(d.coloresDisponibles??coloresDePublicacion(d)).split(',').map(c=>c.trim()).filter(Boolean)
-      if(lista.length){
-        texto('Colores disponibles',540,1630,990,40)
-        const mitad=lista.length>3?Math.ceil(lista.length/2):lista.length
-        texto(lista.slice(0,mitad).join(' · '),540,1694,974,52)
-        if(mitad<lista.length)texto(lista.slice(mitad).join(' · '),540,1762,974,52)
-      }
+      const lineas=(d.coloresDisponibles??coloresDePublicacion(d)).replace(/\r\n?/g,'\n').split('\n')
+      if(lineas.length>5)ok=false
+      const visibles=lineas.slice(0,5)
+      const paso=Math.min(60,236/visibles.length)
+      const base=Math.min(54,Math.floor(paso/1.2))
+      ctx.fillStyle=tinta
+      visibles.forEach((linea,j)=>{
+        ctx.font='bold '+base+'px Arial'
+        const ancho=ctx.measureText(linea).width
+        const tamano=Math.max(1,Math.min(base,Math.floor(base*974/Math.max(1,ancho))))
+        ctx.font='bold '+tamano+'px Arial'
+        ctx.fillText(linea,540,1702+(j-(visibles.length-1)/2)*paso,974)
+      })
     }
     texto('Precios sujetos a cambio sin previo aviso y hasta agotar existencias.',540,1858,990,30,24)
     return ok
@@ -1484,7 +1490,7 @@ window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceD
 </script>
 <script src="familias.js?v=disenos-2"></script>
 <script src="publicaciones.js?v=disenos-2"></script>
-<script src="revision.js?v=disenos-2"></script>
+<script src="revision.js?v=texto-5"></script>
 <script src="fotografias.js?v=componer-1"></script>
 <script src="biblioteca.js"></script>
 <script>
