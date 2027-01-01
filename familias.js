@@ -90,7 +90,7 @@ window.familias=(()=>{
   function actualizar(){
     pintarSimple()
     const q=normalizar(el('q').value.trim())
-    const marca=JSON.stringify([q,enFamilias,estado.items.map(i=>i.id)])
+    const marca=JSON.stringify([q,el('incluirAgotados').checked,enFamilias,estado.items.map(i=>i.id)])
     if(marca===ultima)return
     ultima=marca
     const sueltas=estado.items.filter(i=>!i.familia&&i.variantes.length===1)
@@ -124,14 +124,16 @@ window.familias=(()=>{
     const lista=el('listaFam')
     lista.replaceChildren()
     btn(lista,'+ Nueva familia',()=>abrir({nombre:'',unidad:'',variantes:[]}))
-    for(const f of todas()){
+    for(const familia of todas()){
+      const f={...familia,variantes:familia.variantes.filter(v=>!ocultarAgotado(v.clave))}
+      if(!f.variantes.length)continue
       if(q&&!normalizar([f.nombre,...f.variantes.map(v=>v.clave+' '+v.descripcion)].join(' ')).includes(q))continue
       const d=document.createElement('details'), t=document.createElement('summary')
       t.textContent=f.nombre+' · '+f.variantes.length+' claves · '+(f.guardada?'Guardada':'Sugerida')
       d.append(t)
       for(const v of f.variantes){
         const p=document.createElement('p')
-        p.textContent=v.clave+' · '+(catalogo.get(v.clave)||'Ya no está en el catálogo')
+        p.textContent=v.clave+(sinExistencia(v.clave)?' · Sin existencia':'')+' · '+(catalogo.get(v.clave)||'Ya no está en el catálogo')
         d.append(p)
       }
       btn(d,'Elegir variantes',()=>abrir(f))
@@ -147,6 +149,7 @@ window.familias=(()=>{
     el('famInfo').textContent=claves.size+' claves · '+paginas+' publicación(es) · '+(quedan+paginas)+' de '+MAX+' espacios'
   }
   function agregarFila(v,checked){
+    if(ocultarAgotado(v.clave)&&!editando.some(i=>i.variantes.some(x=>x.clave===v.clave)))return
     const item=estado.items.find(i=>i.variantes.some(a=>a.clave===v.clave))
     const precio=item?.familia?item.variantes.find(a=>a.clave===v.clave).precio:item?.price
     const fila=document.createElement('div')
@@ -156,7 +159,7 @@ window.familias=(()=>{
     const actual=catalogo.get(v.clave)
     sel.disabled=!actual||!!(item&&!editando.includes(item)&&(item.familia||item.variantes.length>1))
     sel.checked=checked&&!sel.disabled
-    fila.querySelector('b').textContent=' '+v.clave
+    fila.querySelector('b').textContent=' '+v.clave+(sinExistencia(v.clave)?' · Sin existencia':'')
     fila.querySelector('small').textContent=!actual?'Fuera de catálogo':sel.disabled?'Ya agrupada':(actual!==v.descripcion?'Cambió · ':'')+actual
     etiqueta.value=v.etiqueta;grupo.value=v.grupo;valor.value=precio||''
     sel.onchange=informar
@@ -189,6 +192,7 @@ window.familias=(()=>{
     caja.replaceChildren()
     if(!q)return
     for(const [k,n] of productos){
+      if(ocultarAgotado(k))continue
       if(!normalizar(k+' '+n).includes(q)||filasFam.some(x=>x.clave===k))continue
       btn(caja,k+' · '+n,()=>{agregarFila(variante(k),true);el('famBuscar').value='';caja.replaceChildren();informar()})
       if(caja.childElementCount>=8)break
@@ -506,9 +510,9 @@ window.familias=(()=>{
       img.hidden=false
     }
   }
-  function tarjetaSimple(f,mapa){
-    const previas=[...new Set(f.variantes.map(v=>mapa.get(v.clave)).filter(Boolean))].sort((a,b)=>indiceDe(a)-indiceDe(b))
-    const a=f.variantes.filter(v=>mapa.has(v.clave))
+  function tarjetaSimple(f,mapa,variantes){
+    const previas=[...new Set(variantes.map(v=>mapa.get(v.clave)).filter(Boolean))].sort((a,b)=>indiceDe(a)-indiceDe(b))
+    const a=variantes.filter(v=>mapa.has(v.clave))
     const card=nodo(simple,'article','','opcion'+(a.length?' marcada':''))
     const fila=nodo(card,'div','','linea')
     const foto=previas.find(i=>i.photo)?.photo
@@ -522,11 +526,12 @@ window.familias=(()=>{
     else{
       const img=nodo(fila,'img')
       img.hidden=true;img.alt='';img.loading='lazy'
-      img.claves=(a.length?a:f.variantes).map(v=>v.clave)
+      img.claves=(a.length?a:variantes).map(v=>v.clave)
     }
     const info=nodo(fila,'div')
     nodo(info,'h2',f.nombre)
-    nodo(info,'small',previas[0]?.unit||f.unidad||(f.variantes.length===1?f.variantes[0].clave:''))
+    if(variantes.length===1&&sinExistencia(variantes[0].clave))nodo(info,'small','Sin existencia')
+    nodo(info,'small',previas[0]?.unit||f.unidad||(variantes.length===1?variantes[0].clave:''))
     if(previas.some(i=>i.variantes.some(v=>!f.keys.has(v.clave))||i.familia&&i.name!==f.nombre||!i.familia&&i.variantes.length>1)){
       btn(fila,'Editar selección avanzada',()=>el('alternarVista').click())
       return
@@ -541,23 +546,23 @@ window.familias=(()=>{
       const vs=lista.map(v=>({clave:v.clave,color:v.etiqueta,grupo:v.grupo,hex:'',precio:precio(v)??window.erpPorClave?.get(v.clave)?.precio??(distinto?'':precio(a[0]||v)||'')}))
       cambiar(f,previas,vs,m)
     }
-    const unica=f.variantes.length===1, completa=a.length===f.variantes.length
+    const unica=variantes.length===1, completa=a.length===variantes.length
     const etiqueta=v=>[v.etiqueta,v.grupo].filter(Boolean).join(' · ')
     if(!unica){
       const chips=nodo(info,'div','','linea')
-      for(const v of f.variantes){
+      for(const v of variantes){
         const si=a.includes(v)
-        const b=btn(chips,etiqueta(v)+(si?' ✓':''),()=>elegir(f.variantes.filter(x=>x===v?!si:a.includes(x)),modo))
+        const b=btn(chips,etiqueta(v)+(sinExistencia(v.clave)?' · Sin existencia':'')+(si?' ✓':''),()=>elegir(variantes.filter(x=>x===v?!si:a.includes(x)),modo))
         b.setAttribute('aria-pressed',si);b.title=v.clave
         const punto=document.createElement('i')
         punto.style.background=tonos[normalizar(v.etiqueta).split(' ')[0]]||'#ccc'
         b.prepend(punto)
       }
     }
-    const todo=btn(fila,unica?(completa?'Quitar':'Elegir'):(completa?'Quitar todos':'Elegir todos juntos'),()=>elegir(completa?[]:f.variantes,'una'))
+    const todo=btn(fila,unica?(completa?'Quitar':'Elegir'):(completa?'Quitar todos':'Elegir todos juntos'),()=>elegir(completa?[]:variantes,'una'))
     if(!completa)todo.className=''
     if(!a.length){
-      if(f.variantes.some(v=>window.erpPorClave?.get(v.clave)?.precio===''))nodo(card,'small','Falta precio · Puedes escribirlo al elegir.')
+      if(variantes.some(v=>window.erpPorClave?.get(v.clave)?.precio===''))nodo(card,'small','Falta precio · Puedes escribirlo al elegir.')
       return
     }
     if(a.length>1){
@@ -597,10 +602,18 @@ window.familias=(()=>{
     const mapa=new Map()
     for(const i of estado.items)for(const v of i.variantes)mapa.set(v.clave,i)
     simple.replaceChildren()
-    const lista=grupos.filter(f=>!q||f.busqueda.includes(q)||preguntas.has(f))
+    const opciones=new Map()
+    for(const f of grupos){
+      const vs=f.variantes.filter(v=>!ocultarAgotado(v.clave)||mapa.has(v.clave))
+      if(!vs.length)continue
+      const coincide=!q||preguntas.has(f)||normalizar(f.nombre+' '+f.unidad).includes(q)||
+        vs.some(v=>normalizar([v.clave,v.descripcion,v.grupo,window.erpPorClave?.get(v.clave)?.categoria].join(' ')).includes(q))
+      if(coincide)opciones.set(f,vs)
+    }
+    const lista=[...opciones.keys()]
     const visibles=lista.slice(0,60)
     for(const f of lista)if(!visibles.includes(f)&&f.variantes.some(v=>mapa.has(v.clave)))visibles.push(f)
-    for(const f of visibles)tarjetaSimple(f,mapa)
+    for(const f of visibles)tarjetaSimple(f,mapa,opciones.get(f))
     mostrarMiniaturas()
     miniaturas(visibles)
     if(!lista.length)nodo(simple,'p','Sin coincidencias. Prueba con otro nombre o clave.')
