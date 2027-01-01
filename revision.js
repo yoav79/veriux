@@ -63,16 +63,26 @@ window.revision=(()=>{
     el('sig3').onclick=()=>mover(1)
     el('editar3').onclick=()=>{dlg.close();seleccionar(i)}
     const sel=caja.querySelector('select')
-    const agrupada=i.familia||i.variantes?.length>1
-    const opciones=agrupada?[['colores','Colores y precios']]:[['producto','Producto destacado'],['detalle','Material en detalle']]
+    const opciones=[['colores','Colores y precios'],['producto','Producto destacado'],['detalle','Materiales'],['gama','Producto y colores disponibles']]
     for(const [valor,nombre] of opciones)sel.add(new Option(nombre,valor))
-    if(i.plantilla==='detalle'){
+    function campoDiseno(nombre,prop,valor,ejemplo){
       const etiqueta=document.createElement('label'), campo=document.createElement('input')
-      etiqueta.textContent='Condición de venta (opcional)'
-      campo.placeholder='Ej. Mínimo 5 pliegos por color'
-      campo.value=i.condicionVenta||''
-      campo.onchange=()=>{i.condicionVenta=campo.value.trim();cambioComercial(i);ampliar(i)}
-      etiqueta.append(campo);c.after(etiqueta)
+      etiqueta.textContent=nombre
+      campo.value=valor;campo.placeholder=ejemplo
+      campo.oninput=()=>{
+        i[prop]=campo.value.trim();i.confirmed=false
+        const nuevo=lienzo(i,540)
+        nuevo.className='gran3';caja.querySelector('canvas').replaceWith(nuevo)
+        el('png3').disabled=!nuevo.valido
+        aviso(nuevo.valido?'':'Revisa los datos o acorta el texto antes de descargar.')
+      }
+      campo.onchange=()=>cambioComercial(i)
+      etiqueta.append(campo);caja.querySelector('.fila3').after(etiqueta)
+    }
+    if(i.plantilla==='detalle')campoDiseno('Condición de venta (opcional)','condicionVenta',i.condicionVenta||'','Ej. Mínimo 5 pliegos por color')
+    if(i.plantilla==='gama'){
+      campoDiseno('Colores disponibles (separados por comas)','coloresDisponibles',i.coloresDisponibles??coloresDePublicacion(i),'Rojo, azul, amarillo')
+      campoDiseno('Sticker (opcional)','sticker',i.sticker||'','Oferta, Promoción…')
     }
     sel.value=i.plantilla
     sel.onchange=()=>{i.plantilla=sel.value;i.plantillaManual=true;cambioComercial(i);ampliar(i)}
