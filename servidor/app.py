@@ -118,7 +118,8 @@ async def importar_catalogo(request: Request, formato: str, aplicar: bool = Fals
         return JSONResponse({"error":str(error)}, status_code=400)
     if aplicar:
         await asyncio.to_thread(catalogo.guardar, registros)
-    return {"total":total, "disponibles":len(registros),
+    return {"total":total, "disponibles":sum(r["existencia"] > 0 for r in registros),
+            "sinExistencia":sum(r["existencia"] == 0 for r in registros),
             "sinPrecio":sum(not r["precio"] for r in registros)}
 
 
