@@ -255,6 +255,7 @@ window.familias=(()=>{
       if(antes){
         i.photo=antes.photo;i.porGuardar=antes.porGuardar;i.composicion=antes.composicion;i.partes=antes.partes
         i.plantilla=antes.plantilla;i.plantillaManual=antes.plantillaManual
+        i.condicionVenta=antes.condicionVenta;i.coloresDisponibles=antes.coloresDisponibles;i.sticker=antes.sticker
       }
       nuevas.push(i)
     }
@@ -410,8 +411,6 @@ window.familias=(()=>{
           if(!comun)texto(dinero(v),x+ancho-22,y,doble?178:239,doble?47:vs.length>4?44:57,32,oscuro,'right')
         })
       })
-      caja(60,1662,960,108,54,B?oro:oscuro)
-      texto('Responde a este estado para pedir',540,1716,910,49,35,B?oscuro:blanco)
       texto('Precios sujetos a cambio sin previo aviso',540,1818,990,36,28)
       texto('y hasta agotar existencias.',540,1863,990,36,28)
       return ok
