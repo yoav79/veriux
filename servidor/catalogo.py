@@ -86,8 +86,8 @@ def leer(datos, formato):
             if activo not in ("", "si", "sí", "no"):
                 raise ValueError("Activo admite Sí o No.")
             total += 1
-            if existencia and activo != "no":
-                productos.append(dict(clave=clave,nombre=nombre,categoria=categoria,
+            if activo != "no":
+                productos.append(dict(clave=clave,nombre=nombre,categoria=categoria, existencia=int(existencia),
                     precio=format(precio,".2f") if precio else "", unidad=texto("UnidadVenta"),
                     familia=texto("Familia"), variante=texto("Variante")))
         except ValueError as error:
