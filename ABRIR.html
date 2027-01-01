@@ -81,6 +81,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--purple)}
 .ok{color:#14754d}.falta{color:#9a2020}
 .seccion-cab{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .fuera{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+#paso1:has(#incluirAgotados:not(:checked)) #rapido [data-solo-agotados="true"]{display:none}
 </style>
 <style>
 [hidden]{display:none!important}
@@ -875,6 +876,7 @@ const sinExistencia=clave=>window.erpPorClave?.get(clave)?.existencia===0
 const ocultarAgotado=clave=>sinExistencia(clave)&&!el('incluirAgotados').checked
 el('filtroExistencia').hidden=!window.erpPorClave
 el('incluirAgotados').onchange=()=>renderTabla()
+window.addEventListener('pageshow',()=>renderTabla())
 const filas=new Map()
 function renderTabla(){
   if(window.erpPorClave&&el('avanzado').hidden){window.familias?.actualizar();return}
@@ -1467,7 +1469,7 @@ irA(0)
 window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceDe,MAX,irA,
   alternarProducto,precioFila,descargar,pendientes,normalizar}
 </script>
-<script src="familias.js"></script>
+<script src="familias.js?v=existencia-2"></script>
 <script src="publicaciones.js"></script>
 <script src="revision.js"></script>
 <script src="fotografias.js"></script>
