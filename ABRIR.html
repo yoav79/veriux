@@ -337,7 +337,7 @@ if(!respaldoFotos)document.body.classList.add('sin-buscador-anterior')
   <!-- ============================ PASO 3 · REVISIÓN ============================ -->
   <section id="paso3" hidden>
 <button id="archivoRevision" class="sec">Mis publicaciones</button>
-    <div class="fila3"><h1 id="titulo3"></h1><small>Diseños automáticos · A / B / C</small></div>
+    <div class="fila3"><h1 id="titulo3"></h1><small>Elige el diseño al abrir una publicación</small></div>
     <p class="nota">Abre una publicación para ampliarla, editarla o cambiar el diseño.</p>
     <button class="sec" id="detener3" hidden>Desactivar enlace móvil</button>
     <div class="galeria" id="rev_galeria"></div>
@@ -556,8 +556,11 @@ function normalizar(t){
    miniaturas de la bandeja, la galería de revisión y la descarga.
    Plantilla A blanca, B morado y amarillo, C con círculos por color.
    Devuelve false si falta un dato o si el texto no cabe. */
+function coloresDePublicacion(d){
+  return [...new Set((d.variantes||[]).map(v=>v.color||window.erpPorClave?.get(v.clave)?.variante).filter(Boolean))].join(', ')
+}
 function dibujarEditorial(ctx,d,W,H,logoImg){
-  const colores=d.plantilla==='colores', detalle=d.plantilla==='detalle'
+  const colores=d.plantilla==='colores', detalle=d.plantilla==='detalle', gama=d.plantilla==='gama'
   const variantes=d.variantes||[], tinta='#59052d', fondo='#fff9ef'
   let ok=Boolean(completo(d)&&logoImg?.naturalWidth)
   function texto(valor,x,y,ancho,tamano,minimo=29){
@@ -583,11 +586,15 @@ function dibujarEditorial(ctx,d,W,H,logoImg){
     ctx.fillStyle=fondo;ctx.fillRect(0,0,1080,1920)
     if(logoImg?.naturalWidth)ctx.drawImage(logoImg,290,420,920,500,48,38,285,155)
     ctx.textAlign='center';ctx.textBaseline='middle'
-    texto(d.name,540,282,988,105)
+    texto(d.name,540,gama?237:282,988,gama?80:105)
+    if(gama&&d.sticker?.trim()){
+      ctx.fillStyle='#ffcf28';ctx.beginPath();ctx.roundRect(662,66,370,94,47);ctx.fill()
+      texto(d.sticker.trim(),847,113,330,54)
+    }
     if(colores&&d.fotosGrupo?.length===variantes.length&&variantes.length){
       const ancho=996/variantes.length
       d.fotosGrupo.forEach((p,i)=>foto(p,42+i*ancho,385,ancho-8,880))
-    }else foto(d.photo,42,373,996,920)
+    }else foto(d.photo,30,gama?314:373,1020,gama?1020:920)
     if(detalle&&d.photo?.src){
       const p=d.photo, lado=Math.min(p.w,p.h)*0.32
       ctx.fillStyle='white';ctx.fillRect(745,956,274,274)
@@ -600,25 +607,35 @@ function dibujarEditorial(ctx,d,W,H,logoImg){
         const x=42+(i%columnas)*ancho, y=1310+Math.floor(i/columnas)*126
         ctx.fillStyle='#fff';ctx.fillRect(x+4,y,ancho-8,119)
         ctx.fillStyle=v.hex||tonos[normalizar(v.color||'').toUpperCase()]||'#e5cfdc';ctx.fillRect(x+4,y,ancho-8,10)
-        texto([v.grupo,v.color].filter(Boolean).join(' · '),x+ancho/2,y+31,ancho-16,45)
+        texto([v.grupo,v.color||window.erpPorClave?.get(v.clave)?.variante||v.clave].filter(Boolean).join(' · '),x+ancho/2,y+31,ancho-16,45)
         const precio=d.familia?v.precio:d.price
-        if(!(Number(precio)>0)||!v.color)ok=false
+        if(!(Number(precio)>0))ok=false
         texto('$'+Number(precio||0).toFixed(2),x+ancho/2,y+83,ancho-14,62)
       })
       texto(d.unit,540,1605,970,54)
     }else{
-      texto('$'+Number(d.price||0).toFixed(2),540,1404,976,160)
+      const precios=d.familia?variantes.map(v=>Number(v.precio)):[Number(d.price)]
+      const precio=(new Set(precios).size>1?'Desde $':'$')+Math.min(...precios).toFixed(2)
+      texto(precio,540,1420,976,145)
       texto(d.unit,540,1540,970,65)
       if(detalle&&d.condicionVenta)texto(d.condicionVenta,540,1635,970,53)
     }
-    texto('Responde a este estado para pedir',540,1765,980,55)
+    if(gama){
+      const lista=(d.coloresDisponibles??coloresDePublicacion(d)).split(',').map(c=>c.trim()).filter(Boolean)
+      if(lista.length){
+        texto('Colores disponibles',540,1630,990,40)
+        const mitad=lista.length>3?Math.ceil(lista.length/2):lista.length
+        texto(lista.slice(0,mitad).join(' · '),540,1694,974,52)
+        if(mitad<lista.length)texto(lista.slice(mitad).join(' · '),540,1762,974,52)
+      }
+    }
     texto('Precios sujetos a cambio sin previo aviso y hasta agotar existencias.',540,1858,990,30,24)
     return ok
   }finally{ctx.restore()}
 }
 function dibujarReyes(ctx,d,W,H,logoImg){
   if(!d)return false
-  if(['producto','colores','detalle'].includes(d.plantilla))return dibujarEditorial(ctx,d,W,H,logoImg)
+  if(['producto','colores','detalle','gama'].includes(d.plantilla))return dibujarEditorial(ctx,d,W,H,logoImg)
   if(d.familia)return familias.dibujar(ctx,d,W,H,logoImg)
   const v=(d.variantes&&d.variantes.length)?d.variantes:[{clave:d.key,color:d.color,hex:d.hex}]
   const tipo=d.plantilla||(v.length>1?'C':d.destacado?'B':'A')
@@ -684,8 +701,6 @@ function dibujarReyes(ctx,d,W,H,logoImg){
   if(C)rect(85,1310,910,232,100,y)
   label(+d.price>0?'$'+Number(d.price).toFixed(2):'Precio pendiente',1397,168,900,m)
   label(d.unit||'Indica la presentación',1510,54,914,m,1,32)
-  rect(50,1580,980,95,47,B?m:'#662886')
-  label('Responde a este estado para pedir',1627,51,930,white)
   label('Precios sujetos a cambio sin previo aviso',1720,38,987,m)
   label('y hasta agotar existencias.',1764,38,980,m)
   return ok
@@ -1467,9 +1482,9 @@ irA(0)
 window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceDe,MAX,irA,
   alternarProducto,precioFila,descargar,pendientes,normalizar}
 </script>
-<script src="familias.js?v=componer-1"></script>
-<script src="publicaciones.js"></script>
-<script src="revision.js"></script>
+<script src="familias.js?v=disenos-2"></script>
+<script src="publicaciones.js?v=disenos-2"></script>
+<script src="revision.js?v=disenos-2"></script>
 <script src="fotografias.js?v=componer-1"></script>
 <script src="biblioteca.js"></script>
 <script>
