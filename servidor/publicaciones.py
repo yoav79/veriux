@@ -1,6 +1,8 @@
 """Archivo local de diseños y fechas de publicación confirmadas por Vero."""
 from datetime import date, datetime, time as hora, timedelta
 from pydantic import BaseModel, Field
+from hashlib import sha256
+from uuid import uuid5
 import json
 import sqlite3
 import time
@@ -41,6 +43,7 @@ def conexion():
             programada TEXT, canales TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS emisiones_diseno ON emisiones(id,fecha);
         CREATE INDEX IF NOT EXISTS emisiones_fecha ON emisiones(fecha);
+        CREATE TABLE IF NOT EXISTS huellas(id TEXT PRIMARY KEY, firma TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS migraciones(nombre TEXT PRIMARY KEY);
     """)
     with db:
@@ -53,7 +56,7 @@ def conexion():
         vencidos = "SELECT id FROM papelera WHERE eliminada <= ?"
         corte = (int(time.time())-PLAZO,)
         if db.execute(vencidos+" LIMIT 1", corte).fetchone():
-            for tabla, campo in (("agenda","id"),("emisiones","id"),("claves","publicacion"),("publicaciones","id")):
+            for tabla, campo in (("huellas","id"),("agenda","id"),("emisiones","id"),("claves","publicacion"),("publicaciones","id")):
                 db.execute(f"DELETE FROM {tabla} WHERE {campo} IN ({vencidos})", corte)
             db.execute("DELETE FROM papelera WHERE eliminada <= ?", corte)
     return db
@@ -76,6 +79,30 @@ def listar(offset: int = 0, papelera: bool = False):
         return [dict(f) for f in filas]
 
 
+@router.get("/indice")
+def indice(papelera: bool = False):
+    """Índice sin PNG para filtrar y seleccionar a través de todas las páginas."""
+    with closing(conexion()) as db, db:
+        # La miniatura incluye la foto, la disposición y el texto del diseño final.
+        for r in db.execute("SELECT id,mini FROM publicaciones WHERE id NOT IN (SELECT id FROM huellas)"):
+            db.execute("INSERT OR IGNORE INTO huellas VALUES (?,?)",(r["id"],sha256(r["mini"]).hexdigest()))
+        filas=db.execute("""WITH uso AS (
+            SELECT c.clave,MAX(e.fecha) ultima FROM claves c JOIN emisiones e ON c.publicacion=e.id GROUP BY c.clave
+        ), rotacion AS (
+            SELECT c.publicacion,CASE WHEN COUNT(u.ultima)=COUNT(*) THEN MIN(u.ultima) END rotacion
+            FROM claves c LEFT JOIN uso u ON c.clave=u.clave GROUP BY c.publicacion
+        ), historia AS (
+            SELECT id,COUNT(*) veces,MAX(fecha) ultima FROM emisiones GROUP BY id
+        )
+        SELECT p.id,nombre,creada,date(creada,'unixepoch','localtime') dia,
+               a.fecha proxima,h.ultima,COALESCE(h.veces,0) veces,rotacion,firma
+        FROM publicaciones p JOIN huellas f ON f.id=p.id
+        LEFT JOIN agenda a ON a.id=p.id LEFT JOIN historia h ON h.id=p.id
+        LEFT JOIN rotacion r ON r.publicacion=p.id
+        WHERE (p.id IN (SELECT id FROM papelera))=? ORDER BY p.creada DESC,p.rowid DESC""",(papelera,))
+        return [dict(f) for f in filas]
+
+
 @router.get("/usadas")
 def usadas():
     with closing(conexion()) as db:
@@ -86,7 +113,7 @@ def usadas():
 
 
 class Movimiento(BaseModel):
-    ids: list[UUID] = Field(min_length=1, max_length=100)
+    ids: list[UUID] = Field(min_length=1, max_length=100000)
     restaurar: bool = False
 
 
@@ -120,47 +147,81 @@ def mover(datos: Movimiento, request: Request):
     return {"ok":True}
 
 
+def reciente(db, registro, datos):
+    return db.execute("""SELECT MAX(e.fecha) FROM emisiones e JOIN claves c ON c.publicacion=e.id
+        WHERE c.clave IN (SELECT clave FROM claves WHERE publicacion=?)
+        AND e.fecha BETWEEN ? AND ?""",(registro,(datos.fecha-timedelta(days=29)).isoformat(),datos.fecha.isoformat())).fetchone()[0]
+
+
+def emitir(db, registro, datos):
+    canales=sorted(set(datos.canales))
+    anterior=db.execute("SELECT id,fecha,canales FROM emisiones WHERE operacion=?",(str(datos.operacion),)).fetchone()
+    evento=(registro,datos.fecha.isoformat(),json.dumps(canales))
+    if anterior:
+        if tuple(anterior)!=evento:
+            raise HTTPException(409,"Esta operación ya registró otra publicación.")
+        return
+    cita=db.execute("SELECT fecha FROM agenda WHERE id=?",(registro,)).fetchone()
+    db.execute("INSERT INTO emisiones(operacion,id,fecha,canales,programada) VALUES (?,?,?,?,?)",
+               (str(datos.operacion),*evento,cita[0] if cita else None))
+    db.execute("DELETE FROM agenda WHERE id=?",(registro,))
+    instante=int(datetime.combine(datos.fecha,hora.min).timestamp())
+    db.execute("UPDATE publicaciones SET publicada=MAX(COALESCE(publicada,0),?) WHERE id=?",(instante,registro))
+
+
+class Lote(BaseModel):
+    ids: list[UUID] = Field(min_length=1, max_length=100000)
+    accion: str
+    fecha: date
+    canales: list[str] = Field(default_factory=list)
+    operacion: UUID
+    continuar: bool = False
+
+
+def procesar(db, registros, datos, publicar):
+    if publicar:
+        canales=sorted(set(datos.canales))
+        if datos.fecha>date.today() or not canales or set(canales)-{"estado","canal","mensaje"}:
+            raise HTTPException(400,"Indica una fecha hasta hoy y al menos un canal válido.")
+    elif datos.fecha<date.today():
+        raise HTTPException(400,"Elige hoy o una fecha futura.")
+    db.execute("BEGIN IMMEDIATE")
+    for registro in registros:
+        activo(db,registro)
+        if not publicar and not datos.continuar:
+            ultima=reciente(db,registro,datos)
+            if ultima:
+                return {"aviso":ultima}
+    for registro in registros:
+        if publicar:
+            operacion=uuid5(datos.operacion,registro) if isinstance(datos,Lote) else datos.operacion
+            emitir(db,registro,Emision(fecha=datos.fecha,canales=canales,operacion=operacion))
+        else:
+            db.execute("INSERT OR REPLACE INTO agenda(id,fecha) VALUES (?,?)",(registro,datos.fecha.isoformat()))
+    return {"ok":True}
+
+
+@router.post("/lote")
+def aplicar_lote(datos: Lote, request: Request):
+    exigir_interfaz(request)
+    if datos.accion not in ("publicar","programar"):
+        raise HTTPException(400,"Acción desconocida.")
+    with closing(conexion()) as db, db:
+        return procesar(db,list(dict.fromkeys(map(str,datos.ids))),datos,datos.accion=="publicar")
+
+
 @router.post("/{registro}/programar")
 def programar(registro: UUID, datos: Cita, request: Request):
     exigir_interfaz(request)
-    if datos.fecha < date.today():
-        raise HTTPException(400,"Elige hoy o una fecha futura.")
-    registro=str(registro)
     with closing(conexion()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        activo(db,registro)
-        ultima=db.execute("""SELECT MAX(e.fecha) FROM emisiones e JOIN claves c ON c.publicacion=e.id
-            WHERE c.clave IN (SELECT clave FROM claves WHERE publicacion=?)
-            AND e.fecha BETWEEN ? AND ?""",(registro,(datos.fecha-timedelta(days=29)).isoformat(),datos.fecha.isoformat())).fetchone()[0]
-        if ultima and not datos.continuar:
-            return {"aviso":ultima}
-        db.execute("INSERT OR REPLACE INTO agenda(id,fecha) VALUES (?,?)",(registro,datos.fecha.isoformat()))
-    return {"ok":True}
+        return procesar(db,[str(registro)],datos,False)
 
 
 @router.post("/{registro}/emisiones")
 def registrar_emision(registro: UUID, datos: Emision, request: Request):
     exigir_interfaz(request)
-    canales=sorted(set(datos.canales))
-    if datos.fecha>date.today() or not canales or set(canales)-{"estado","canal","mensaje"}:
-        raise HTTPException(400,"Indica una fecha hasta hoy y al menos un canal válido.")
-    registro=str(registro)
     with closing(conexion()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        activo(db,registro)
-        anterior=db.execute("SELECT id,fecha,canales FROM emisiones WHERE operacion=?",(str(datos.operacion),)).fetchone()
-        evento=(registro,datos.fecha.isoformat(),json.dumps(canales))
-        if anterior:
-            if tuple(anterior)!=evento:
-                raise HTTPException(409,"Esta operación ya registró otra publicación.")
-            return {"ok":True}
-        cita=db.execute("SELECT fecha FROM agenda WHERE id=?",(registro,)).fetchone()
-        db.execute("INSERT INTO emisiones(operacion,id,fecha,canales,programada) VALUES (?,?,?,?,?)",
-                   (str(datos.operacion),*evento,cita[0] if cita else None))
-        db.execute("DELETE FROM agenda WHERE id=?",(registro,))
-        instante=int(datetime.combine(datos.fecha,hora.min).timestamp())
-        db.execute("UPDATE publicaciones SET publicada=MAX(COALESCE(publicada,0),?) WHERE id=?",(instante,registro))
-    return {"ok":True}
+        return procesar(db,[str(registro)],datos,True)
 
 
 @router.get("/calendario")
