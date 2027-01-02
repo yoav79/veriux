@@ -559,6 +559,45 @@ function normalizar(t){
 function coloresDePublicacion(d){
   return [...new Set((d.variantes||[]).map(v=>v.color||window.erpPorClave?.get(v.clave)?.variante).filter(Boolean))].join(', ')
 }
+// Medidas en el lienzo de publicación de 1080 × 1920, iguales en vista previa y PNG.
+function distribuirTextoGama(ctx,contenido){
+  const parrafos=String(contenido).replace(/\r\n?/g,'\n').split('\n')
+  if(parrafos.length>5)return null
+  const ancho=974,alto=236
+  // Priorizar palabras completas. Dividir una palabra solo si excede todo el ancho.
+  function filasA(tamano){
+    ctx.font='bold '+tamano+'px Arial'
+    const max=Math.min(5,Math.floor(alto/(tamano*1.18)))
+    const filas=[]
+    for(const parrafo of parrafos){
+      let actual=''
+      for(const palabra of parrafo.trim().split(/\s+/u)){
+        const candidata=actual?actual+' '+palabra:palabra
+        if(ctx.measureText(candidata).width<=ancho){actual=candidata;continue}
+        if(actual){filas.push(actual);actual=''}
+        if(filas.length>=max)return null
+        if(ctx.measureText(palabra).width<=ancho){actual=palabra;continue}
+        const segmentos=new Intl.Segmenter('es',{granularity:'grapheme'}).segment(palabra)
+        for(const {segment} of segmentos){
+          if(ctx.measureText(actual+segment).width>ancho){
+            if(!actual)return null
+            filas.push(actual);actual=''
+            if(filas.length>=max)return null
+          }
+          actual+=segment
+        }
+      }
+      filas.push(actual)
+      if(filas.length>max)return null
+    }
+    return filas
+  }
+  for(let tamano=54;tamano>=32;tamano--){
+    const filas=filasA(tamano)
+    if(filas)return {filas,tamano,paso:tamano*1.18}
+  }
+  return null
+}
 function dibujarEditorial(ctx,d,W,H,logoImg){
   const colores=d.plantilla==='colores', detalle=d.plantilla==='detalle', gama=d.plantilla==='gama'
   const variantes=d.variantes||[], tinta='#59052d', fondo='#fff9ef'
@@ -621,19 +660,15 @@ function dibujarEditorial(ctx,d,W,H,logoImg){
       if(detalle&&d.condicionVenta)texto(d.condicionVenta,540,1635,970,53)
     }
     if(gama){
-      const lineas=(d.coloresDisponibles??coloresDePublicacion(d)).replace(/\r\n?/g,'\n').split('\n')
-      if(lineas.length>5)ok=false
-      const visibles=lineas.slice(0,5)
-      const paso=Math.min(60,236/visibles.length)
-      const base=Math.min(54,Math.floor(paso/1.2))
-      ctx.fillStyle=tinta
-      visibles.forEach((linea,j)=>{
-        ctx.font='bold '+base+'px Arial'
-        const ancho=ctx.measureText(linea).width
-        const tamano=Math.max(1,Math.min(base,Math.floor(base*974/Math.max(1,ancho))))
-        ctx.font='bold '+tamano+'px Arial'
-        ctx.fillText(linea,540,1702+(j-(visibles.length-1)/2)*paso,974)
-      })
+      const bloque=distribuirTextoGama(ctx,d.coloresDisponibles??coloresDePublicacion(d))
+      ctx.canvas.dataset.textoExcedido=bloque?'':'1'
+      if(bloque){
+        ctx.fillStyle=tinta;ctx.font='bold '+bloque.tamano+'px Arial'
+        bloque.filas.forEach((linea,j)=>ctx.fillText(linea,540,1702+(j-(bloque.filas.length-1)/2)*bloque.paso))
+      }else{
+        ok=false
+        texto('El texto excede el espacio disponible',540,1702,974,38)
+      }
     }
     texto('Precios sujetos a cambio sin previo aviso y hasta agotar existencias.',540,1858,990,30,24)
     return ok
@@ -1489,8 +1524,8 @@ window.ventana={estado,actual,render,liberarFoto,cargarFoto,msg,estadoDe,indiceD
   alternarProducto,precioFila,descargar,pendientes,normalizar}
 </script>
 <script src="familias.js?v=disenos-2"></script>
-<script src="publicaciones.js?v=disenos-2"></script>
-<script src="revision.js?v=texto-5"></script>
+<script src="publicaciones.js?v=agenda-1"></script>
+<script src="revision.js?v=ajuste-auto"></script>
 <script src="fotografias.js?v=componer-1"></script>
 <script src="biblioteca.js"></script>
 <script>
