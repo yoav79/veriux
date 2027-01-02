@@ -57,7 +57,7 @@ window.revision=(()=>{
     c.className='gran3';caja.prepend(c)
     if(!c.valido){
       const falta=faltantes(i).filter(t=>t!=='confirmación comercial')
-      aviso(i.plantilla==='gama'&&(i.coloresDisponibles||'').split('\n').length>5?'El texto tiene más de 5 líneas. Une o quita un renglón para descargar.':falta.length?'Falta '+falta.join(', ')+'. Pulsa Editar.':'Revisa el largo del texto y los colores de las variantes.')
+      aviso(c.dataset.textoExcedido?'El texto no cabe en cinco renglones con letra legible. Reduce un poco el contenido.':falta.length?'Falta '+falta.join(', ')+'. Pulsa Editar.':'Revisa el largo del texto y los colores de las variantes.')
     }
     el('ant3').onclick=()=>mover(-1)
     el('sig3').onclick=()=>mover(1)
@@ -68,7 +68,7 @@ window.revision=(()=>{
     function campoDiseno(nombre,prop,valor,ejemplo){
       const multilinea=prop==='coloresDisponibles'
       const etiqueta=document.createElement('label'), campo=document.createElement(multilinea?'textarea':'input')
-      if(multilinea){campo.rows=5;campo.style.width='100%';campo.wrap='off'}
+      if(multilinea){campo.rows=5;campo.style.width='100%';campo.wrap='soft'}
       etiqueta.textContent=nombre
       campo.value=valor;campo.placeholder=ejemplo
       campo.oninput=()=>{
@@ -76,14 +76,14 @@ window.revision=(()=>{
         const nuevo=lienzo(i,540)
         nuevo.className='gran3';caja.querySelector('canvas').replaceWith(nuevo)
         el('png3').disabled=!nuevo.valido
-        aviso(nuevo.valido?'':i.plantilla==='gama'&&(i.coloresDisponibles||'').split('\n').length>5?'El texto tiene más de 5 líneas. Une o quita un renglón para descargar.':'Revisa el nombre, precio, presentación y sticker.')
+        aviso(nuevo.valido?'':nuevo.dataset.textoExcedido?'El texto no cabe en cinco renglones con letra legible. Reduce un poco el contenido.':'Revisa el nombre, precio, presentación y sticker.')
       }
       campo.onchange=()=>cambioComercial(i)
       etiqueta.append(campo);caja.querySelector('.fila3').after(etiqueta)
     }
     if(i.plantilla==='detalle')campoDiseno('Condición de venta (opcional)','condicionVenta',i.condicionVenta||'','Ej. Mínimo 5 pliegos por color')
     if(i.plantilla==='gama'){
-      campoDiseno('Texto personalizado (hasta 5 líneas)','coloresDisponibles',i.coloresDisponibles??coloresDePublicacion(i),'Rojo, azul, amarillo')
+      campoDiseno('Texto personalizado (ajuste automático a 5 renglones)','coloresDisponibles',i.coloresDisponibles??coloresDePublicacion(i),'Rojo, azul, amarillo')
       campoDiseno('Sticker (opcional)','sticker',i.sticker||'','Oferta, Promoción…')
     }
     sel.value=i.plantilla
